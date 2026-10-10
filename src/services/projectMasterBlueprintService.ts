@@ -199,34 +199,36 @@ function deriveTramitesInstitucionales(sector: string): TramiteInstitucionalItem
   const isTic = sector.includes('tic');
   const isAgua = sector.includes('agua');
 
+  // REGLA DE VERACIDAD TOTAL: Todo trámite inicia como 'pendiente'.
+  // Solo se marca como 'obtenido' cuando se adjunte el soporte real en la plataforma.
   if (isVias) {
     return [
-      { id: 'tr_01', nombre: 'Certificado de Uso del Suelo y Jerarquización Vial (POT)', entidadResponsable: 'Secretaría de Planeación Municipal', descripcion: 'Certifica que el corredor corresponde a la red vial terciaria oficial del Municipio.', estado: 'obtenido', esCriticoParaViabilidad: true },
-      { id: 'tr_02', nombre: 'Certificado de No Afectación de Reserva Forestal o Licencia CAR', entidadResponsable: 'CAR Cundinamarca', descripcion: 'Acredita que las obras de placa huella y alcantarillas no requieren sustracción de reserva.', estado: 'obtenido', esCriticoParaViabilidad: true },
-      { id: 'tr_03', nombre: 'Certificado de Sostenibilidad y Mantenimiento Post-Inversión', entidadResponsable: 'Despacho del Alcalde / Secretaría de Obras', descripcion: 'Compromiso municipal de destinar recursos anuales para rocería y limpieza de cunetas.', estado: 'en_tramite', esCriticoParaViabilidad: false }
+      { id: 'tr_01', nombre: 'Certificado de Uso del Suelo y Jerarquización Vial (POT)', entidadResponsable: 'Secretaría de Planeación Municipal', descripcion: 'Certifica que el corredor corresponde a la red vial terciaria oficial del Municipio.', estado: 'pendiente', esCriticoParaViabilidad: true },
+      { id: 'tr_02', nombre: 'Certificado de No Afectación de Reserva Forestal o Licencia CAR', entidadResponsable: 'CAR Cundinamarca', descripcion: 'Acredita que las obras de placa huella y alcantarillas no requieren sustracción de reserva.', estado: 'pendiente', esCriticoParaViabilidad: true },
+      { id: 'tr_03', nombre: 'Certificado de Sostenibilidad y Mantenimiento Post-Inversión', entidadResponsable: 'Despacho del Alcalde / Secretaría de Obras', descripcion: 'Compromiso municipal de destinar recursos anuales para rocería y limpieza de cunetas.', estado: 'pendiente', esCriticoParaViabilidad: false }
     ];
   }
 
   if (isTic) {
     return [
-      { id: 'tr_01', nombre: 'Acta de Autorización Institucional para Conectividad Escolar', entidadResponsable: 'Secretaría de Educación / Rectoría de Sede', descripcion: 'Autorización oficial del rector y consejo directivo para anclaje de antenas y equipos Wi-Fi.', estado: 'obtenido', esCriticoParaViabilidad: true },
-      { id: 'tr_02', nombre: 'Certificado de Disponibilidad y Factibilidad Eléctrica RETIE', entidadResponsable: 'Secretaría de Planeación / Enel Colombia', descripcion: 'Constancia de voltaje y disponibilidad de red veredal para alimentación ininterrumpida.', estado: 'en_tramite', esCriticoParaViabilidad: true },
-      { id: 'tr_03', nombre: 'Plan de Apropiación Digital y Custodia de Equipos', entidadResponsable: 'Coordinación TIC Municipal / JAC', descripcion: 'Compromiso de seguridad comunitaria para salvaguardar paneles y terminales satelitales.', estado: 'obtenido', esCriticoParaViabilidad: false }
+      { id: 'tr_01', nombre: 'Acta de Autorización Institucional para Conectividad Escolar', entidadResponsable: 'Secretaría de Educación / Rectoría de Sede', descripcion: 'Autorización oficial del rector y consejo directivo para anclaje de antenas y equipos Wi-Fi.', estado: 'pendiente', esCriticoParaViabilidad: true },
+      { id: 'tr_02', nombre: 'Certificado de Disponibilidad y Factibilidad Eléctrica RETIE', entidadResponsable: 'Secretaría de Planeación / Enel Colombia', descripcion: 'Constancia de voltaje y disponibilidad de red veredal para alimentación ininterrumpida.', estado: 'pendiente', esCriticoParaViabilidad: true },
+      { id: 'tr_03', nombre: 'Plan de Apropiación Digital y Custodia de Equipos', entidadResponsable: 'Coordinación TIC Municipal / JAC', descripcion: 'Compromiso de seguridad comunitaria para salvaguardar paneles y terminales satelitales.', estado: 'pendiente', esCriticoParaViabilidad: false }
     ];
   }
 
   if (isAgua) {
     return [
-      { id: 'tr_01', nombre: 'Concesión de Aguas Superficiales Vigente', entidadResponsable: 'CAR Cundinamarca', descripcion: 'Resolución de concesión de caudal hídrico en época de estiaje para consumo humano.', estado: 'en_tramite', esCriticoParaViabilidad: true },
-      { id: 'tr_02', nombre: 'Certificado de Titularidad Predial del Punto de Captación', entidadResponsable: 'Oficina de Registro / Catastro IGAC', descripcion: 'Acredita propiedad municipal o servidumbre constituida para la bocatoma y PTAP.', estado: 'en_tramite', esCriticoParaViabilidad: true },
-      { id: 'tr_03', nombre: 'Constancia de Legalización de la Junta del Acueducto Veredal', entidadResponsable: 'Cámara de Comercio / Secretaría de Gobierno', descripcion: 'Personería jurídica y RUT de la asociación de suscriptores rurales.', estado: 'obtenido', esCriticoParaViabilidad: false }
+      { id: 'tr_01', nombre: 'Concesión de Aguas Superficiales Vigente', entidadResponsable: 'CAR Cundinamarca', descripcion: 'Resolución de concesión de caudal hídrico en época de estiaje para consumo humano.', estado: 'pendiente', esCriticoParaViabilidad: true },
+      { id: 'tr_02', nombre: 'Certificado de Titularidad Predial del Punto de Captación', entidadResponsable: 'Oficina de Registro / Catastro IGAC', descripcion: 'Acredita propiedad municipal o servidumbre constituida para la bocatoma y PTAP.', estado: 'pendiente', esCriticoParaViabilidad: true },
+      { id: 'tr_03', nombre: 'Constancia de Legalización de la Junta del Acueducto Veredal', entidadResponsable: 'Cámara de Comercio / Secretaría de Gobierno', descripcion: 'Personería jurídica y RUT de la asociación de suscriptores rurales.', estado: 'pendiente', esCriticoParaViabilidad: false }
     ];
   }
 
   return [
-    { id: 'tr_01', nombre: 'Certificado de Titularidad del Inmueble a Nombre del Municipio', entidadResponsable: 'Alcaldía Municipal / Catastro', descripcion: 'Garantiza propiedad pública para ejecutar inversión estatal.', estado: 'en_tramite', esCriticoParaViabilidad: true },
-    { id: 'tr_02', nombre: 'Certificación de Concordancia con el Plan de Desarrollo Municipal', entidadResponsable: 'Secretaría de Planeación', descripcion: 'Alineación de la meta con el programa de gobierno territorial vigente.', estado: 'obtenido', esCriticoParaViabilidad: true },
-    { id: 'tr_03', nombre: 'Certificado de Gestión del Riesgo y No Mitigabilidad', entidadResponsable: 'Consejo Municipal de Gestión del Riesgo (CMGRD)', descripcion: 'Certifica que el área no se encuentra en zona de amenaza alta no mitigable.', estado: 'obtenido', esCriticoParaViabilidad: true }
+    { id: 'tr_01', nombre: 'Certificado de Titularidad del Inmueble a Nombre del Municipio', entidadResponsable: 'Alcaldía Municipal / Catastro', descripcion: 'Garantiza propiedad pública para ejecutar inversión estatal.', estado: 'pendiente', esCriticoParaViabilidad: true },
+    { id: 'tr_02', nombre: 'Certificación de Concordancia con el Plan de Desarrollo Municipal', entidadResponsable: 'Secretaría de Planeación', descripcion: 'Alineación de la meta con el programa de gobierno territorial vigente.', estado: 'pendiente', esCriticoParaViabilidad: true },
+    { id: 'tr_03', nombre: 'Certificado de Gestión del Riesgo y No Mitigabilidad', entidadResponsable: 'Consejo Municipal de Gestión del Riesgo (CMGRD)', descripcion: 'Certifica que el área no se encuentra en zona de amenaza alta no mitigable.', estado: 'pendiente', esCriticoParaViabilidad: true }
   ];
 }
 

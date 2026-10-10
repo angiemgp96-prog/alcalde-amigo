@@ -83,9 +83,29 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
 
   // Estados de Terreno y Master Blueprint
   const [fieldData, setFieldData] = useState<ProjectFieldData>(() => getProjectFieldData(proyecto.id));
-  const [blueprint, setBlueprint] = useState<ProjectMasterBlueprint>(() => 
-    generateMasterBlueprint(proyecto, getProjectFieldData(proyecto.id))
-  );
+  const [blueprint, setBlueprint] = useState<ProjectMasterBlueprint>(() => {
+    const bp = generateMasterBlueprint(proyecto, getProjectFieldData(proyecto.id));
+    const currentFd = getProjectFieldData(proyecto.id);
+    const hasEvidence = (nombre: string) => currentFd.evidencias.some(ev => ev.titulo.toLowerCase() === nombre.toLowerCase());
+    
+    // SANITIZACIÓN ESTRICTA: Prohibido presumir trámites como obtenidos si no hay archivo físico
+    bp.tramitesInstitucionales = bp.tramitesInstitucionales.map(t => {
+      if (t.estado === 'obtenido' && !t.archivoNombre && !t.archivoUrl && !hasEvidence(t.nombre)) {
+        return { ...t, estado: 'pendiente' as const };
+      }
+      return t;
+    });
+
+    // Recalcular score inicial verídico
+    const tListos = bp.tramitesInstitucionales.filter(t => t.estado === 'obtenido').length;
+    const rListos = bp.requerimientosTerreno.filter(r => r.estado === 'cargado').length;
+    const sT = bp.tramitesInstitucionales.length > 0 ? (tListos / bp.tramitesInstitucionales.length) * 35 : 0;
+    const sR = bp.requerimientosTerreno.length > 0 ? (rListos / bp.requerimientosTerreno.length) * 35 : 0;
+    const sTotal = Math.round(sT + sR + 30);
+    bp.porcentajeViabilidadDnp = sTotal;
+    bp.colorSemaforo = sTotal >= 90 ? 'verde' : sTotal >= 60 ? 'amarillo' : 'rojo';
+    return bp;
+  });
 
   // Consulta en Supabase si el Copiloto Senior emitió directrices (Sincronización en Vivo)
   const checkSeniorDirectives = async (refCode: string, silent: boolean = false) => {
@@ -1288,83 +1308,147 @@ ${updatedBp.requerimientosTerreno.map(r => `- [${r.estado === 'cargado' ? `EVIDE
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               
               {/* DOC 1: EXPEDIENTE MAESTRO MGA (15-20 PÁGINAS) */}
-              <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between space-y-3 hover:border-slate-700 transition-all">
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-black uppercase text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
-                    DOCUMENTO PRINCIPAL
-                  </span>
+              <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between space-y-3.5 hover:border-slate-700 transition-all">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
+                      DOCUMENTO PRINCIPAL
+                    </span>
+                    <span className="text-[9px] font-mono text-slate-400">BPIN / SUIFP</span>
+                  </div>
                   <h3 className="text-sm font-bold text-white">Expediente Maestro MGA Completo</h3>
-                  <p className="text-[11px] text-slate-400">
-                    Cuerpo técnico de los 4 módulos MGA, ingeniería de detalle, APUs y firmas oficiales.
-                  </p>
+                  
+                  <div className="space-y-1.5 text-[11px] bg-slate-900/80 p-2.5 rounded-xl border border-slate-800">
+                    <div>
+                      <strong className="text-emerald-300 block text-[10px] uppercase">¿Para qué sirve?</strong>
+                      <span className="text-slate-300">Es la "Biblia" del proyecto para radicación oficial. Contiene la justificación comunitaria, memoria de ingeniería, evaluación socioeconómica y metas DNP.</span>
+                    </div>
+                    <div>
+                      <strong className="text-slate-400 block text-[10px] uppercase">¿Ante quién se radica?</strong>
+                      <span className="text-cyan-300">DNP / Ministerios / Sistema General de Regalías (SGR).</span>
+                    </div>
+                    <div>
+                      <strong className="text-slate-400 block text-[10px] uppercase">Firmantes:</strong>
+                      <span className="text-slate-300">Alcalde Municipal y Secretario de Planeación.</span>
+                    </div>
+                  </div>
                 </div>
+
                 <button
                   onClick={handleDownloadMasterDossierDocx}
                   disabled={isDownloadingMaster}
                   className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-md cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  <span>{isDownloadingMaster ? 'Descargando...' : 'Descargar Word (.docx)'}</span>
+                  <span>{isDownloadingMaster ? 'Descargando...' : 'Descargar Expediente (.docx)'}</span>
                 </button>
               </div>
 
               {/* DOC 2: MATRIZ DE PRECIOS UNITARIOS (APU) */}
-              <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between space-y-3 hover:border-slate-700 transition-all">
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-black uppercase text-cyan-400 bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-800">
-                    MÓDULO 3 FINANCIERO
-                  </span>
+              <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between space-y-3.5 hover:border-slate-700 transition-all">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase text-cyan-400 bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-800">
+                      MÓDULO 3 FINANCIERO
+                    </span>
+                    <span className="text-[9px] font-mono text-slate-400">ESTUDIO ECONÓMICO</span>
+                  </div>
                   <h3 className="text-sm font-bold text-white">Presupuesto Detallado & APU</h3>
-                  <p className="text-[11px] text-slate-400">
-                    Análisis de Precios Unitarios para Cundinamarca, AIU del 12% y flujo financiero.
-                  </p>
+                  
+                  <div className="space-y-1.5 text-[11px] bg-slate-900/80 p-2.5 rounded-xl border border-slate-800">
+                    <div>
+                      <strong className="text-cyan-300 block text-[10px] uppercase">¿Para qué sirve?</strong>
+                      <span className="text-slate-300">Demuestra y desglosa técnicamente cada peso del presupuesto. Justifica costos de equipos, mano de obra local, AIU del 12% y flujo de desembolsos.</span>
+                    </div>
+                    <div>
+                      <strong className="text-slate-400 block text-[10px] uppercase">¿Ante quién se radica?</strong>
+                      <span className="text-cyan-300">Comité Financiero DNP / MinTIC / Sec. Hacienda.</span>
+                    </div>
+                    <div>
+                      <strong className="text-slate-400 block text-[10px] uppercase">Firmantes:</strong>
+                      <span className="text-slate-300">Ingeniero Formulador (Matrícula Copnia) y Sec. Planeación.</span>
+                    </div>
+                  </div>
                 </div>
+
                 <button
                   onClick={handleDownloadApuDocx}
                   className="w-full py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-md cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Descargar APUs</span>
+                  <span>Descargar APUs (.docx)</span>
                 </button>
               </div>
 
               {/* DOC 3: MATRIZ DE GESTIÓN DEL RIESGO */}
-              <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between space-y-3 hover:border-slate-700 transition-all">
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-black uppercase text-amber-400 bg-amber-950/80 px-2 py-0.5 rounded border border-amber-800">
-                    LEY 1523 DE 2012
-                  </span>
+              <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between space-y-3.5 hover:border-slate-700 transition-all">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase text-amber-400 bg-amber-950/80 px-2 py-0.5 rounded border border-amber-800">
+                      LEY 1523 DE 2012
+                    </span>
+                    <span className="text-[9px] font-mono text-slate-400">GESTIÓN DEL RIESGO</span>
+                  </div>
                   <h3 className="text-sm font-bold text-white">Análisis de Riesgos & Amenazas</h3>
-                  <p className="text-[11px] text-slate-400">
-                    Tipificación, probabilidad, impacto y medidas de mitigación requeridas por el DNP.
-                  </p>
+                  
+                  <div className="space-y-1.5 text-[11px] bg-slate-900/80 p-2.5 rounded-xl border border-slate-800">
+                    <div>
+                      <strong className="text-amber-300 block text-[10px] uppercase">¿Para qué sirve?</strong>
+                      <span className="text-slate-300">Exigido por ley para evitar que las obras o equipos se pierdan. Identifica amenazas reales (rayos, vandalismo, fallas eléctricas) y sus medidas de mitigación.</span>
+                    </div>
+                    <div>
+                      <strong className="text-slate-400 block text-[10px] uppercase">¿Ante quién se radica?</strong>
+                      <span className="text-cyan-300">Consejo Municipal del Riesgo (CMGRD) / UNGRD / DNP.</span>
+                    </div>
+                    <div>
+                      <strong className="text-slate-400 block text-[10px] uppercase">Firmantes:</strong>
+                      <span className="text-slate-300">Coordinador CMGRD y Secretario de Planeación.</span>
+                    </div>
+                  </div>
                 </div>
+
                 <button
                   onClick={handleDownloadRiesgosDocx}
                   className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-md cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Descargar Riesgos</span>
+                  <span>Descargar Riesgos (.docx)</span>
                 </button>
               </div>
 
               {/* DOC 4: PLAN DE MANEJO AMBIENTAL */}
-              <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between space-y-3 hover:border-slate-700 transition-all">
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-black uppercase text-indigo-400 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-800">
-                    SOSTENIBILIDAD
-                  </span>
+              <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between space-y-3.5 hover:border-slate-700 transition-all">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase text-indigo-400 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-800">
+                      SOSTENIBILIDAD
+                    </span>
+                    <span className="text-[9px] font-mono text-slate-400">FICHA AMBIENTAL</span>
+                  </div>
                   <h3 className="text-sm font-bold text-white">Plan de Manejo Ambiental (PMA)</h3>
-                  <p className="text-[11px] text-slate-400">
-                    Manejo de residuos, protección de microcuencas y compromisos de la comunidad.
-                  </p>
+                  
+                  <div className="space-y-1.5 text-[11px] bg-slate-900/80 p-2.5 rounded-xl border border-slate-800">
+                    <div>
+                      <strong className="text-indigo-300 block text-[10px] uppercase">¿Para qué sirve?</strong>
+                      <span className="text-slate-300">Certifica que la inversión no daña el entorno natural. En TIC regula el manejo de baterías/RAEE (Ley 1672), radiación no ionizante (ANE) y energía limpia.</span>
+                    </div>
+                    <div>
+                      <strong className="text-slate-400 block text-[10px] uppercase">¿Ante quién se radica?</strong>
+                      <span className="text-cyan-300">CAR Cundinamarca / MinAmbiente / Secretaría UMATA.</span>
+                    </div>
+                    <div>
+                      <strong className="text-slate-400 block text-[10px] uppercase">Firmantes:</strong>
+                      <span className="text-slate-300">Especialista Ambiental Residente y Líder Comunal JAC.</span>
+                    </div>
+                  </div>
                 </div>
+
                 <button
                   onClick={handleDownloadPmaDocx}
                   className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-md cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Descargar PMA</span>
+                  <span>Descargar PMA (.docx)</span>
                 </button>
               </div>
 
