@@ -132,13 +132,13 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#0a0f1d] text-slate-100 flex flex-col selection:bg-emerald-500 selection:text-white">
-      {/* Toast Notificación Modo Secreto 0777 */}
+      {/* Notificación Segura de Estado Administrativo (Cero exposición de credenciales) */}
       {showSecretToast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-emerald-300 border-2 border-emerald-500/60 shadow-2xl px-5 py-3.5 rounded-2xl flex items-center space-x-3 animate-bounce backdrop-blur-xl">
-          <span className="text-2xl">{isSecretAdminUnlocked ? '🔓' : '🔒'}</span>
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-900/95 text-emerald-300 border border-emerald-500/50 shadow-2xl px-4 py-3 rounded-2xl flex items-center space-x-3 backdrop-blur-xl animate-fadeIn">
+          <span className="text-xl">{isSecretAdminUnlocked ? '🛡️' : '🔒'}</span>
           <div>
-            <p className="text-sm font-extrabold text-white">Modo Administrador {isSecretAdminUnlocked ? 'ACTIVADO' : 'OCULTO'}</p>
-            <p className="text-xs text-emerald-400 font-mono">Clave secreta 0777 detectada</p>
+            <p className="text-xs font-bold text-white">Sesión Administrativa {isSecretAdminUnlocked ? 'Habilitada' : 'Cerrada'}</p>
+            <p className="text-[10px] text-slate-400">Credenciales institucionales autorizadas</p>
           </div>
         </div>
       )}

@@ -153,8 +153,8 @@ export const CopilotoAlcaldiaView: React.FC<CopilotoAlcaldiaViewProps> = ({
     const isAudit = lower.includes('incoherencia') || lower.includes('audita') || lower.includes('link') || lower.includes('revisa') || lower.includes('fallas');
 
     if ((editPriceMatch || addItemMatch || deleteItemMatch) && !isSecretAdminUnlocked) {
-      replyText = `🔒 **Acción Bloqueada (Modo Lectura Pública)**: Para modificar precios, agregar o eliminar ítems del Plan debes digitar la clave secreta **0777** en tu teclado.`;
-      actionBadge = '🔒 Bloqueado (Sin Clave 0777)';
+      replyText = `🔒 **Acción Bloqueada (Modo Lectura Pública)**: Para modificar precios, agregar o eliminar ítems del Plan requiere autorización del administrador del sistema.`;
+      actionBadge = '🔒 Acceso Protegido';
       setCopilotoMessages(prev => [...prev, { id: `ram-${Date.now()}`, sender: 'ramitos', text: replyText, actionBadge, timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
       return;
     }
@@ -480,7 +480,7 @@ export const CopilotoAlcaldiaView: React.FC<CopilotoAlcaldiaViewProps> = ({
   // Handle Civic Endorsement (Visto Bueno Cívico)
   const handleToggleVistoBueno = () => {
     if (!isSecretAdminUnlocked) {
-      alert('🔒 Modo Consulta Protegido: Digita la clave secreta 0777 en tu teclado para autorizar o modificar vistos buenos.');
+      alert('🔒 Modo Consulta Protegido: Se requieren credenciales de administrador para autorizar o modificar vistos buenos.');
       return;
     }
     const updated = proposalList.map(p => {
@@ -506,7 +506,7 @@ export const CopilotoAlcaldiaView: React.FC<CopilotoAlcaldiaViewProps> = ({
   // Open Edit Modal for a specific item
   const handleOpenEditItemModal = (index: number) => {
     if (!isSecretAdminUnlocked) {
-      alert('🔒 Modo Consulta Protegido: Digita la clave secreta 0777 en tu teclado para habilitar la edición de insumos.');
+      alert('🔒 Modo Consulta Protegido: Se requieren credenciales de administrador para habilitar la edición de insumos.');
       return;
     }
     const item = editablePurchases[index];
@@ -763,7 +763,7 @@ export const CopilotoAlcaldiaView: React.FC<CopilotoAlcaldiaViewProps> = ({
             🔓 Modo Edición Admin (0777)
           </span>
         ) : (
-          <span className="px-3 py-1.5 rounded-full bg-amber-50 text-amber-900 text-[11px] font-black border border-amber-300 shadow-2xs flex items-center gap-1" title="Digita 0777 para habilitar edición">
+          <span className="px-3 py-1.5 rounded-full bg-amber-50 text-amber-900 text-[11px] font-black border border-amber-300 shadow-2xs flex items-center gap-1" title="Acceso administrativo habilitado">
             🔒 Consulta Pública (Solo Lectura)
           </span>
         )}
