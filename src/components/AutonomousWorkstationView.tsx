@@ -123,6 +123,9 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
 
   // Modal para Soporte Personalizado Libre
   const [showAddEvidenceModal, setShowAddEvidenceModal] = useState(false);
+  const [activeReqToFulfill, setActiveReqToFulfill] = useState<RequerimientoTerrenoItem | null>(null);
+  const [reqFulfillValue, setReqFulfillValue] = useState('');
+  const [reqFulfillArchivo, setReqFulfillArchivo] = useState('');
   const [newEvTipo, setNewEvTipo] = useState<TipoEvidencia>('soporte_personalizado');
   const [newEvTitulo, setNewEvTitulo] = useState('');
   const [newEvDesc, setNewEvDesc] = useState('');
@@ -225,6 +228,106 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
       setPromptCopyFeedback(true);
       setTimeout(() => setPromptCopyFeedback(false), 3000);
     }
+  };
+
+
+  // Diligenciar o conmutar requerimiento específico de terreno
+  const handleFulfillRequirement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeReqToFulfill) return;
+
+    const val = reqFulfillValue.trim() || 'Verificado en terreno';
+    const archivo = reqFulfillArchivo.trim() || `Soporte_${activeReqToFulfill.id}.pdf`;
+
+    // 1. Actualizar requerimiento en Blueprint
+    const updatedReqs = blueprint.requerimientosTerreno.map(r => {
+      if (r.id === activeReqToFulfill.id) {
+        return {
+          ...r,
+          estado: 'cargado' as const,
+          valorRegistrado: val,
+          archivoSoporte: archivo
+        };
+      }
+      return r;
+    });
+
+    // 2. Registrar evidencia en fieldData
+    await addFieldEvidence(proyecto.id, {
+      tipo: activeReqToFulfill.tipo === 'fotografia' ? 'foto_infraestructura' : activeReqToFulfill.tipo === 'acta_comunitaria' ? 'acta_comunitaria' : 'soporte_personalizado',
+      titulo: activeReqToFulfill.titulo,
+      descripcion: `${activeReqToFulfill.descripcion} - Valor: ${val}`,
+      archivoNombre: archivo,
+      registradoPor: 'Comisión Territorial'
+    });
+
+    // Sincronizar campos principales de terreno si aplica
+    const currentFd = getProjectFieldData(proyecto.id);
+    if (activeReqToFulfill.titulo.toLowerCase().includes('dane')) {
+      currentFd.codigoDaneOIdPredio = val;
+      setDaneInput(val);
+    } else if (activeReqToFulfill.titulo.toLowerCase().includes('gps') || activeReqToFulfill.titulo.toLowerCase().includes('coordenadas')) {
+      currentFd.coordenadasGps = val;
+      setCoordenadasInput(val);
+    } else if (activeReqToFulfill.titulo.toLowerCase().includes('tramo') || activeReqToFulfill.titulo.toLowerCase().includes('sede')) {
+      currentFd.tramoOInstalacion = val;
+      setTramoInput(val);
+    }
+    await saveProjectFieldData(currentFd);
+    setFieldData(currentFd);
+
+    // 3. Recalcular Score de Viabilidad DNP
+    const tramitesListos = blueprint.tramitesInstitucionales.filter(t => t.estado === 'obtenido').length;
+    const terrenoListos = updatedReqs.filter(r => r.estado === 'cargado').length;
+    const scoreTramites = (tramitesListos / blueprint.tramitesInstitucionales.length) * 35;
+    const scoreTerreno = (terrenoListos / updatedReqs.length) * 35;
+    const scoreTotal = Math.min(100, Math.round(scoreTramites + scoreTerreno + 30));
+
+    const updatedBp = {
+      ...blueprint,
+      requerimientosTerreno: updatedReqs,
+      porcentajeViabilidadDnp: scoreTotal,
+      colorSemaforo: (scoreTotal >= 90 ? 'verde' : scoreTotal >= 60 ? 'amarillo' : 'rojo') as 'verde' | 'amarillo' | 'rojo'
+    };
+
+    setBlueprint(updatedBp);
+    await saveMasterBlueprint(updatedBp);
+
+    setActiveReqToFulfill(null);
+    setReqFulfillValue('');
+    setReqFulfillArchivo('');
+    setDownloadToastMessage(`✓ Requerimiento verificado: ${activeReqToFulfill.titulo} (Viabilidad: ${scoreTotal}%)`);
+    setTimeout(() => setDownloadToastMessage(null), 4000);
+  };
+
+  const handleToggleReqQuick = async (reqId: string) => {
+    const updatedReqs = blueprint.requerimientosTerreno.map(r => {
+      if (r.id === reqId) {
+        const nextState: 'pendiente' | 'cargado' = r.estado === 'cargado' ? 'pendiente' : 'cargado';
+        return {
+          ...r,
+          estado: nextState,
+          valorRegistrado: nextState === 'cargado' ? (r.valorRegistrado || 'Suministrado y verificado') : undefined
+        };
+      }
+      return r;
+    });
+
+    const tramitesListos = blueprint.tramitesInstitucionales.filter(t => t.estado === 'obtenido').length;
+    const terrenoListos = updatedReqs.filter(r => r.estado === 'cargado').length;
+    const scoreTramites = (tramitesListos / blueprint.tramitesInstitucionales.length) * 35;
+    const scoreTerreno = (terrenoListos / updatedReqs.length) * 35;
+    const scoreTotal = Math.min(100, Math.round(scoreTramites + scoreTerreno + 30));
+
+    const updatedBp = {
+      ...blueprint,
+      requerimientosTerreno: updatedReqs,
+      porcentajeViabilidadDnp: scoreTotal,
+      colorSemaforo: (scoreTotal >= 90 ? 'verde' : scoreTotal >= 60 ? 'amarillo' : 'rojo') as 'verde' | 'amarillo' | 'rojo'
+    };
+
+    setBlueprint(updatedBp);
+    await saveMasterBlueprint(updatedBp);
   };
 
   // Descarga del Expediente Maestro Oficial en Word (.docx)
@@ -607,8 +710,11 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
                     Trámites Institucionales & Habilitantes
                   </h2>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Permisos de la CAR, POT y titularidad exigidos por el DNP para otorgar viabilidad.
+                    Permisos institucionales y licencias exigidos por el DNP y los Ministerios.
                   </p>
+                  <span className="text-[10px] text-cyan-400 font-bold block mt-1">
+                    💡 Clic en el botón ('Obtenido', 'En Trámite', 'Pendiente') para actualizar el estado real y subir la viabilidad.
+                  </span>
                 </div>
                 <span className="text-xs font-bold text-indigo-400 bg-indigo-950/60 border border-indigo-800 px-2.5 py-1 rounded-lg">
                   {blueprint.tramitesInstitucionales.filter(t => t.estado === 'obtenido').length}/{blueprint.tramitesInstitucionales.length} Obtenidos
@@ -673,21 +779,81 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
                 </button>
               </div>
 
-              {/* EDICIÓN RÁPIDA DE LOCALIZACIÓN / DANE */}
-              <div className="bg-slate-950/90 p-4 rounded-2xl border border-slate-800 space-y-3 text-xs">
+              {/* CHECKLIST DE REQUERIMIENTOS EXACTOS EXIGIDOS POR EL SECTOR Y EL COPILOTO SENIOR */}
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase font-black tracking-wider text-slate-400">Datos Principales de Terreno:</span>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-cyan-300">
+                    Requerimientos Exigidos para Viabilidad Definitiva:
+                  </span>
+                  <span className="text-xs font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded-lg">
+                    {blueprint.requerimientosTerreno.filter(r => r.estado === 'cargado').length}/{blueprint.requerimientosTerreno.length} Verificados
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {blueprint.requerimientosTerreno.map((req) => (
+                    <div 
+                      key={req.id}
+                      className="p-3 rounded-2xl bg-slate-950/90 border border-slate-800/90 hover:border-slate-700 transition-all flex flex-col md:flex-row md:items-center justify-between gap-2.5"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-white">{req.titulo}</span>
+                          <span className="text-[9px] font-mono uppercase bg-slate-800 px-1.5 py-0.2 rounded text-slate-300">
+                            {req.tipo}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 leading-relaxed">{req.descripcion}</p>
+                        {req.valorRegistrado && (
+                          <div className="text-[10px] font-mono text-emerald-300 bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-800/50 inline-block">
+                            Valor: {req.valorRegistrado}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {req.estado === 'cargado' ? (
+                          <button
+                            onClick={() => handleToggleReqQuick(req.id)}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-300 text-[10px] font-black uppercase cursor-pointer hover:bg-emerald-900/60"
+                            title="Clic para conmutar estado"
+                          >
+                            ✓ Cargado
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setActiveReqToFulfill(req);
+                              setReqFulfillValue(req.valorRegistrado || '');
+                              setReqFulfillArchivo('');
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-black uppercase cursor-pointer shadow-md flex items-center gap-1"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Diligenciar Soporte</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* SÍNTESIS TÉCNICA RÁPIDA (COORDENADAS / DANE / TRAMO) */}
+              <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800/70 text-xs space-y-2">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                  <span className="text-[10px] uppercase font-black text-slate-400">Resumen de Georreferenciación:</span>
                   {!isEditingTerreno ? (
                     <button
                       onClick={() => setIsEditingTerreno(true)}
-                      className="text-indigo-400 hover:text-indigo-300 text-[11px] font-bold cursor-pointer"
+                      className="text-indigo-400 hover:text-indigo-300 text-[10px] font-bold cursor-pointer"
                     >
-                      Editar Datos
+                      Editar Manualmente
                     </button>
                   ) : (
                     <button
                       onClick={handleSaveTerrenoData}
-                      className="text-emerald-400 hover:text-emerald-300 text-[11px] font-bold cursor-pointer"
+                      className="text-emerald-400 hover:text-emerald-300 text-[10px] font-bold cursor-pointer"
                     >
                       Guardar
                     </button>
@@ -695,91 +861,43 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
                 </div>
 
                 {!isEditingTerreno ? (
-                  <div className="grid grid-cols-2 gap-3 text-[11px]">
+                  <div className="grid grid-cols-3 gap-2 text-[10px]">
                     <div>
-                      <span className="text-slate-500 block text-[10px]">Tramo o Sede:</span>
-                      <span className="text-white font-medium">{fieldData.tramoOInstalacion || 'Corredor General Veredal'}</span>
+                      <span className="text-slate-500 block">Sede / Tramo:</span>
+                      <span className="text-slate-200 font-medium truncate block">{fieldData.tramoOInstalacion || 'Sedes Rurales'}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 block text-[10px]">Coordenadas GPS:</span>
-                      <span className="text-white font-mono">{fieldData.coordenadasGps || 'WGS84 / Pendiente'}</span>
+                      <span className="text-slate-500 block">GPS (WGS84):</span>
+                      <span className="text-slate-200 font-mono truncate block">{fieldData.coordenadasGps || 'Pendiente'}</span>
                     </div>
                     <div>
-                      <span className="text-slate-500 block text-[10px]">Código DANE / Predial:</span>
-                      <span className="text-white font-mono">{fieldData.codigoDaneOIdPredio || 'No requerido o pendiente'}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[10px]">Soportes Cargados:</span>
-                      <span className="text-emerald-400 font-bold">{fieldData.evidencias.length} Documentos/Fotos</span>
+                      <span className="text-slate-500 block">DANE / DUE:</span>
+                      <span className="text-slate-200 font-mono truncate block">{fieldData.codigoDaneOIdPredio || 'Pendiente'}</span>
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-2 text-xs">
-                    <div>
-                      <label className="text-[10px] text-slate-400 block">Tramo / Sitio de Intervención:</label>
-                      <input 
-                        type="text" 
-                        value={tramoInput} 
-                        onChange={(e) => setTramoInput(e.target.value)}
-                        placeholder="Ej. Km 3+200 a Km 7+850 o Sede Escolar Central"
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-400 block">Coordenadas GPS (WGS84):</label>
-                      <input 
-                        type="text" 
-                        value={coordenadasInput} 
-                        onChange={(e) => setCoordenadasInput(e.target.value)}
-                        placeholder="Ej. Lat: 5.3421° N, Long: -74.4982° W"
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white font-mono text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-400 block">Código DANE (12 dígitos) o Cédula Catastral:</label>
-                      <input 
-                        type="text" 
-                        value={daneInput} 
-                        onChange={(e) => setDaneInput(e.target.value)}
-                        placeholder="Ej. 225151000451"
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white font-mono text-xs"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* LISTA DE EVIDENCIAS Y SOPORTES HUMANOS CARGADOS */}
-              <div className="space-y-2">
-                <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 block">Soportes & Fotos Indexados:</span>
-                {fieldData.evidencias.length > 0 ? (
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {fieldData.evidencias.map((ev) => (
-                      <div 
-                        key={ev.id}
-                        className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Camera className="w-4 h-4 text-cyan-400 shrink-0" />
-                          <div>
-                            <span className="font-bold text-white block line-clamp-1">{ev.titulo}</span>
-                            <span className="text-[10px] text-slate-400">{ev.archivoNombre || 'Soporte.pdf'}</span>
-                          </div>
-                        </div>
-
-                        <button
-                          onClick={() => handleDeleteEvidence(ev.id)}
-                          className="text-slate-500 hover:text-rose-400 p-1 cursor-pointer"
-                          title="Eliminar soporte"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-4 rounded-xl bg-slate-950/40 border border-dashed border-slate-800 text-center text-xs text-slate-400">
-                    No has cargado fotos ni actas específicas. Haz clic en <strong>"+ Agregar Soporte"</strong> para ingresar cualquier evidencia real.
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+                    <input 
+                      type="text" 
+                      value={tramoInput} 
+                      onChange={(e) => setTramoInput(e.target.value)}
+                      placeholder="Sede o Tramo"
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white text-xs"
+                    />
+                    <input 
+                      type="text" 
+                      value={coordenadasInput} 
+                      onChange={(e) => setCoordenadasInput(e.target.value)}
+                      placeholder="Coordenadas GPS"
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-mono text-xs"
+                    />
+                    <input 
+                      type="text" 
+                      value={daneInput} 
+                      onChange={(e) => setDaneInput(e.target.value)}
+                      placeholder="Código DANE 12 dígitos"
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white font-mono text-xs"
+                    />
                   </div>
                 )}
               </div>
@@ -789,6 +907,82 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
           </div>
 
           {/* MODAL PARA AGREGAR SOPORTE LIBRE */}
+          
+          {/* MODAL DE DILIGENCIAMIENTO RÁPIDO DE REQUERIMIENTO ESPECÍFICO */}
+          {activeReqToFulfill && (
+            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-slate-900 border border-cyan-800/80 w-full max-w-lg rounded-3xl p-6 space-y-4 shadow-2xl animate-scaleUp">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                  <div>
+                    <span className="text-[10px] font-black uppercase text-cyan-400 block">Diligenciar Requerimiento Habilitante</span>
+                    <h3 className="text-sm font-bold text-white">{activeReqToFulfill.titulo}</h3>
+                  </div>
+                  <button 
+                    onClick={() => setActiveReqToFulfill(null)}
+                    className="text-slate-400 hover:text-white text-xs font-bold cursor-pointer"
+                  >
+                    ✕ Cerrar
+                  </button>
+                </div>
+
+                <form onSubmit={handleFulfillRequirement} className="space-y-4 text-xs">
+                  <p className="text-slate-300 text-[11px] leading-relaxed bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    {activeReqToFulfill.descripcion}
+                  </p>
+
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                      Dato Técnico o Valor Verificado:
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={reqFulfillValue}
+                      onChange={(e) => setReqFulfillValue(e.target.value)}
+                      placeholder={
+                        activeReqToFulfill.titulo.toLowerCase().includes('dane')
+                          ? 'Ej. 225148000123 (Sedes San Carlos, El Dinde, etc.)'
+                          : activeReqToFulfill.titulo.toLowerCase().includes('gps') || activeReqToFulfill.titulo.toLowerCase().includes('coordenadas')
+                          ? 'Ej. Lat: 5.3421° N, Long: -74.4982° W (Línea vista 32° N)'
+                          : 'Ej. Acta de socialización comunitaria firmada por 42 familias'
+                      }
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-medium focus:border-cyan-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                      Nombre de Archivo Soporte o Constancia (PDF / JPG):
+                    </label>
+                    <input
+                      type="text"
+                      value={reqFulfillArchivo}
+                      onChange={(e) => setReqFulfillArchivo(e.target.value)}
+                      placeholder="Ej. CERTIFICADO_DANE_SECRETARIA_EDUCACION.pdf"
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:border-cyan-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setActiveReqToFulfill(null)}
+                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer hover:bg-slate-700"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white text-xs font-black shadow-lg cursor-pointer"
+                    >
+                      Guardar y Validar Soporte
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
           {showAddEvidenceModal && (
             <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-3xl p-6 space-y-4 shadow-2xl">

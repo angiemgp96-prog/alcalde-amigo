@@ -338,32 +338,70 @@ export function buildMatrizRiesgosDossier(
   lineas.push(`CONSEJO MUNICIPAL DE GESTIÓN DEL RIESGO DE DESASTRES (CMGRD)`);
   lineas.push(`\n================================================================================`);
   lineas.push(`MATRIZ OFICIAL DE GESTIÓN DEL RIESGO Y VULNERABILIDAD TERRITORIAL`);
-  lineas.push(`LEY 1523 DE 2012 / GUÍA METODOLÓGICA CONPES - DNP`);
+  lineas.push(`LEY 1523 DE 2012 / GUÍA METODOLÓGICA CONPES - DNP (SECTOR: ${profile.nombreSector.toUpperCase()})`);
   lineas.push(`================================================================================\n`);
 
   lineas.push(`PROYECTO: ${proyecto.nombre_proyecto.toUpperCase()}`);
   lineas.push(`BPIN: ${proyecto.codigo_bpin_propuesto || '2026-CAP'}`);
   lineas.push(`MUNICIPIO: ${munNombre} (Cundinamarca)`);
-  lineas.push(`UBICACIÓN DE RIESGO: ${veredas}\n`);
+  lineas.push(`UBICACIÓN DE INTERVENCIÓN: ${veredas}\n`);
 
-  lineas.push(`1. CONTEXTO NORMATIVO:`);
-  lineas.push(`En cumplimiento del artículo 38 de la Ley 1523 de 2012 y la metodología DNP para proyectos de inversión pública, se formula la presente evaluación de amenazas, tipificación de eventos adversos, estimación de probabilidad e impacto, y las medidas de mitigación obligatorias para garantizar la resiliencia de la infraestructura.\n`);
+  lineas.push(`1. CONTEXTO NORMATIVO SECTORIAL:`);
+  lineas.push(`En cumplimiento de la Ley 1523 de 2012 y las directrices del ${profile.entidadRectora}, se realiza la tipificación de riesgos, probabilidad de ocurrencia, severidad del impacto y medidas obligatorias de mitigación específicas para proyectos de ${profile.nombreSector}.\n`);
 
   lineas.push(`2. MATRIZ DE TIPIFICACIÓN, PROBABILIDAD Y PLAN DE MITIGACIÓN:\n`);
 
-  profile.especificacionesIngenieria.riesgosPrevisiblesComunes.forEach((amenaza: string, idx: number) => {
-    lineas.push(`RIESGO N° ${idx + 1}: [${amenaza.toUpperCase()}]`);
-    lineas.push(`- Categoría: Amenaza Geotécnica / Hidrometeorológica / Operativa en ${veredas}`);
-    lineas.push(`- Nivel de Severidad: PROBABILIDAD MEDIA | IMPACTO ALTO`);
-    lineas.push(`- Medida de Mitigación Obligatoria: Monitoreo técnico diario, drenajes de alivio y cumplimiento de especificaciones técnicas.`);
-    lineas.push(`- Asignación de Responsabilidad: Contratista de Obra en coordinación con la Secretaría de Planeación de ${munNombre}.`);
-    lineas.push(`- Costo de Mitigación: Incluido dentro del presupuesto de obras de arte, drenajes y AIU del proyecto.\n`);
-  });
+  if (sectorType === 'tic') {
+    lineas.push(`RIESGO N° 1: [SOBRETENSIONES Y DESCARGAS ATMOSFÉRICAS / RAYOS]`);
+    lineas.push(`- Categoría: Amenaza Electromagnética y Climática en zonas rurales de ${munNombre}.`);
+    lineas.push(`- Severidad: PROBABILIDAD ALTA | IMPACTO CRÍTICO (Pérdida total de terminal satelital).`);
+    lineas.push(`- Medida de Mitigación Obligatoria: Instalación de Sistema de Puesta a Tierra RETIE con resistencia < 10 Ohmios, pararrayos y supresores de transitorios (DPS).`);
+    lineas.push(`- Responsable: Contratista instalador certificado RETIE en coordinación con Enel Colombia.\n`);
 
-  lineas.push(`3. PROCEDIMIENTO DE EMERGENCIA Y CONTINGENCIA ANTE EVENTOS CLIMÁTICOS:`);
-  lineas.push(`1. Activación inmediata de alerta con el Cuerpo de Bomberos Voluntarios y Defensa Civil de ${munNombre}.`);
-  lineas.push(`2. Suspensión temporal de fundiciones o vaciados en momentos de precipitación extrema.`);
-  lineas.push(`3. Despeje de cunetas y filtros para evitar acumulación de presiones hidrostáticas sobre las obras.\n`);
+    lineas.push(`RIESGO N° 2: [HURTO, VANDALISMO O DAÑO DE EQUIPOS TECNOLÓGICOS Y PANELES SOLARES]`);
+    lineas.push(`- Categoría: Amenaza Operativa y Social en sedes educativas aisladas.`);
+    lineas.push(`- Severidad: PROBABILIDAD MEDIA | IMPACTO ALTO.`);
+    lineas.push(`- Medida de Mitigación Obligatoria: Acta de custodia comunitaria con la JAC, anclajes de seguridad y encerramiento perimetral de las aulas digitales.`);
+    lineas.push(`- Responsable: Junta de Acción Comunal, Rectoría de la Sede y Secretaría de Gobierno.\n`);
+
+    lineas.push(`RIESGO N° 3: [OBSTRUCCIÓN DE LÍNEA DE VISTA SATELITAL Y CONDICIONES METEOROLÓGICAS EXTREMAS]`);
+    lineas.push(`- Categoría: Amenaza Geográfica y de Cobertura de Señal.`);
+    lineas.push(`- Severidad: PROBABILIDAD MEDIA | IMPACTO MEDIO (Atenuación temporal de señal).`);
+    lineas.push(`- Medida de Mitigación Obligatoria: Mástil galvanizado elevado con elevación satelital > 25° y podas de mantenimiento preventivo sin deforestación.`);
+    lineas.push(`- Responsable: Operador de Telecomunicaciones y Secretaría de Planeación.\n`);
+
+    lineas.push(`RIESGO N° 4: [FALLAS EN LA RED ELÉCTRICA CONVENCIONAL DE LA VEREDA]`);
+    lineas.push(`- Categoría: Amenaza de Continuidad Operativa.`);
+    lineas.push(`- Severidad: PROBABILIDAD ALTA | IMPACTO ALTO.`);
+    lineas.push(`- Medida de Mitigación Obligatoria: Sistema solar fotovoltaico aislado con inversor híbrido y baterías LiFePO4 con autonomía mínima de 16 horas.`);
+    lineas.push(`- Responsable: Contratista de Energía Renovable e Interventoría.\n`);
+  } else if (sectorType === 'agua') {
+    lineas.push(`RIESGO N° 1: [DISMINUCIÓN DE CAUDAL EN ÉPOCA SECA (ESTIAJE EXTREMO)]`);
+    lineas.push(`- Categoría: Amenaza Hidrológica y de Cambio Climático.`);
+    lineas.push(`- Severidad: PROBABILIDAD MEDIA | IMPACTO CRÍTICO.`);
+    lineas.push(`- Medida de Mitigación: Aforo certificado en estiaje, captación de fondo con rejilla autolimpiante y tanque de compensación.`);
+    lineas.push(`- Responsable: Empresa de Servicios Públicos y Corporación Autónoma Regional (CAR).\n`);
+
+    lineas.push(`RIESGO N° 2: [CRECIENTES SÚBITAS Y ARRASTRE DE SEDIMENTOS EN BOCATOMA]`);
+    lineas.push(`- Categoría: Amenaza Hidrometeorológica.`);
+    lineas.push(`- Severidad: PROBABILIDAD ALTA | IMPACTO ALTO.`);
+    lineas.push(`- Medida de Mitigación: Desarenador de doble cámara, vertedero de excesos y muros de protección en enrocado.`);
+    lineas.push(`- Responsable: Contratista de Obra Hidráulica.\n`);
+  } else {
+    // Sector Vial u otros
+    profile.especificacionesIngenieria.riesgosPrevisiblesComunes.forEach((amenaza: string, idx: number) => {
+      lineas.push(`RIESGO N° ${idx + 1}: [${amenaza.toUpperCase()}]`);
+      lineas.push(`- Categoría: Amenaza Geotécnica / Hidrometeorológica / Operativa en ${veredas}`);
+      lineas.push(`- Severidad: PROBABILIDAD MEDIA | IMPACTO ALTO`);
+      lineas.push(`- Medida de Mitigación Obligatoria: Monitoreo técnico, obras de drenaje profundo y cumplimiento de especificaciones INVIAS.`);
+      lineas.push(`- Responsable: Contratista de Obra en coordinación con la Secretaría de Planeación.\n`);
+    });
+  }
+
+  lineas.push(`3. PROTOCOLO DE CONTINGENCIA Y RESPUESTA:`);
+  lineas.push(`1. Activación de canal de soporte técnico prioritario 24/7 con el proveedor del servicio.`);
+  lineas.push(`2. Visita técnica de verificación en terreno dentro de las 48 horas siguientes a cualquier contingencia.`);
+  lineas.push(`3. Reporte semestral de incidencias ante el Consejo Municipal de Gestión del Riesgo (CMGRD) de ${munNombre}.\n`);
 
   lineas.push(`================================================================================`);
   lineas.push(`RESPONSABLES DEL PLAN DE GESTIÓN DEL RIESGO:\n`);
@@ -403,15 +441,33 @@ export function buildPmaAmbientalDossier(
   lineas.push(`MUNICIPIO: ${munNombre} (Cundinamarca)`);
   lineas.push(`ÁREA DE INFLUENCIA DIRECTA: ${veredas}\n`);
 
-  lineas.push(`1. PROGRAMAS DE MANEJO Y CONTROL AMBIENTAL:`);
-  lineas.push(`PMA-01: MANEJO DE MATERIALES SOBRANTES Y ESCOMBROS (ZODME):`);
-  lineas.push(`Se prohíbe el vertimiento de sobrantes de excavación en laderas o cauces hídricos. La disposición se realizará en la Zona de Disposición de Material de Excavación autorizada por el municipio de ${munNombre}.\n`);
+  lineas.push(`1. PROGRAMAS DE MANEJO Y CONTROL AMBIENTAL (ESPECÍFICO POR SECTOR):`);
+  if (sectorType === 'tic') {
+    lineas.push(`PMA-01: GESTIÓN INTEGRAL DE RESIDUOS DE APARATOS ELÉCTRICOS Y ELECTRÓNICOS (RAEE):`);
+    lineas.push(`En cumplimiento de la Ley 1672 de 2013, todas las baterías de litio agotadas, embalajes plásticos, conectores y equipos de telecomunicaciones dados de baja deben acogerse al programa de devolución posconsumo certificado por el MinTIC, prohibiendo su incineración o desecho en campo.\n`);
 
-  lineas.push(`PMA-02: CONTROL DE EMISIONES Y MATERIAL PARTICULADO:`);
-  lineas.push(`Humectación periódica en tramos secos para evitar afectación a viviendas rurales y uso obligatorio de lonas en volquetas transportadoras.\n`);
+    lineas.push(`PMA-02: CONTROL DE RADIACIONES NO IONIZANTES (RNI) Y SEGURIDAD AMBIENTAL:`);
+    lineas.push(`Cumplimiento del Decreto 1370 de 2018 y lineamientos de la Agencia Nacional del Espectro (ANE). Las potencias de emisión de las antenas satelitales Starlink y puntos de acceso Wi-Fi 6 se encuentran dentro de los límites seguros de exposición comunitaria y escolar.\n`);
 
-  lineas.push(`PMA-03: PROTECCIÓN DE MICROCUENCAS Y FUENTES HÍDRICAS:`);
-  lineas.push(`Instalación de barreras de sedimentos y trampas de grasa en zonas de mantenimiento de maquinaria. Cumplimiento estricto de las directrices de la Corporación Autónoma Regional (CAR).\n`);
+    lineas.push(`PMA-03: EFICIENCIA ENERGÉTICA Y PROTECCIÓN VEGETAL EN SEDES ESCOLARES:`);
+    lineas.push(`Operación mediante energía solar fotovoltaica con cero emisiones de gases de efecto invernadero (GEI). La instalación de mástiles se realizará en azoteas o áreas descubiertas evitando cualquier tala o afectación a especies arbóreas nativas.\n`);
+  } else if (sectorType === 'agua') {
+    lineas.push(`PMA-01: PROTECCIÓN Y CONSERVACIÓN DE LA MICROCUENCA ABASTECEDORA:`);
+    lineas.push(`Aislamiento y reforestación de la ronda hídrica de 30 metros alrededor de la bocatoma con especies protectoras nativas de Cundinamarca.\n`);
+
+    lineas.push(`PMA-02: DISPOSICIÓN SEGURA DE LODOS DE DESARENADOR Y PTAP:`);
+    lineas.push(`Lecho de secado de lodos deshidratados con disposición final conforme a la autorización ambiental de la CAR Regional Rionegro.\n`);
+  } else {
+    // Vías y Obras Civiles
+    lineas.push(`PMA-01: MANEJO DE MATERIALES SOBRANTES Y ESCOMBROS (ZODME):`);
+    lineas.push(`Se prohíbe el vertimiento de sobrantes de excavación en laderas o cauces hídricos. Disposición en botadero autorizado por el municipio de ${munNombre}.\n`);
+
+    lineas.push(`PMA-02: CONTROL DE EMISIONES Y MATERIAL PARTICULADO:`);
+    lineas.push(`Humectación periódica en tramos secos y uso obligatorio de lonas en volquetas.\n`);
+
+    lineas.push(`PMA-03: PROTECCIÓN DE MICROCUENCAS Y FUENTES HÍDRICAS:`);
+    lineas.push(`Instalación de barreras de sedimentos y trampas de grasa. Cumplimiento de directrices CAR.\n`);
+  }
 
   lineas.push(`2. COMPROMISOS COMUNITARIOS DE SOSTENIBILIDAD (JAC):`);
   lineas.push(`- Limpieza bimensual de cunetas y alcantarillas por parte de las comunidades de ${veredas}.`);
