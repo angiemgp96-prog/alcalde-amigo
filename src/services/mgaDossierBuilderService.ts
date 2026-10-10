@@ -27,8 +27,8 @@ export function buildFullMgaInstitutionalDossier(
   const poblacion = proyecto.poblacion_beneficiaria_total || 4500;
   const bpin = proyecto.codigo_bpin_propuesto || '2026-CAP';
 
-  const tramo = fieldData.tramoOInstalacion || `Corredor veredal entre las comunidades de ${veredas}`;
-  const coordenadas = fieldData.coordenadasGps || 'WGS84 / Coordenadas de inicio y fin en franja territorial';
+  const tramo = fieldData.tramoOInstalacion || `[PENDIENTE SUMINISTRO EN CAMPO: Localización exacta y abscisado en comunidades de ${veredas}]`;
+  const coordenadas = fieldData.coordenadasGps || '[PENDIENTE LEVANTAMIENTO GPS: Coordenadas oficiales WGS84 por suministrar mediante punto georreferenciado]';
   const longitud = fieldData.longitudOMedida || 'Intervención integral focalizada en puntos críticos';
 
   const lineas: string[] = [];

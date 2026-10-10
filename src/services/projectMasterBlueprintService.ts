@@ -121,7 +121,11 @@ export function generateMasterBlueprint(
     diagnostico = 'ALERTA DE VIABILIDAD: Faltan requisitos habilitantes críticos (permisos ambientales o titularidad).';
   }
 
-  // 4. Prompt para el Copiloto Senior
+  // 4. Prompt Táctico de Alta Precisión para el Copiloto Senior (Auditoría de Veracidad y Viabilidad Ministerial)
+  const tramitesListosNombres = tramites.filter(t => t.estado === 'obtenido').map(t => t.nombre);
+  const tramitesPendientesNombres = tramites.filter(t => t.estado !== 'obtenido').map(t => `${t.nombre} (${t.entidadResponsable})`);
+  const terrenoFaltantesNombres = reqTerreno.filter(r => r.estado !== 'cargado').map(r => r.titulo);
+
   const promptCopiloto = `REPORTE MAESTRO DE EXPEDIENTE - DUAL AI COPILOTO SENIOR
 ========================================================================
 CÓDIGO ÚNICO: ${codigoRef}
@@ -129,19 +133,36 @@ PROYECTO: "${proyecto.nombre_proyecto}"
 MUNICIPIO: Caparrapí (Cundinamarca)
 SECTOR DNP: ${profile.nombreSector}
 ENTIDAD RECTORA: ${profile.entidadRectora}
-PRESUPUESTO ESTIMADO: $${presupuesto.toLocaleString('es-CO')} COP
-POBLACIÓN BENEFICIARIA: ${poblacion.toLocaleString('es-CO')} habitantes (${veredas.join(', ')})
+PRESUPUESTO ESTIMADO: ${presupuesto.toLocaleString('es-CO')} COP
+POBLACIÓN BENEFICIARIA: ${poblacion.toLocaleString('es-CO')} habitantes focalizados (${veredas.join(', ')})
 CLAMOR CIUDADANO (VOZ DEL PUEBLO): "${necesidad}"
-VIABILIDAD ACTUAL: ${scoreTotal}% (${diagnostico})
+VIABILIDAD ACTUAL ESTIMADA: ${scoreTotal}% (${diagnostico})
 
-ESTADO DE TRÁMITES INSTITUCIONALES (${tramitesListos}/${tramites.length}):
-${tramites.map(t => `- [${t.estado === 'obtenido' ? 'LISTO' : 'PENDIENTE'}] ${t.nombre} (${t.entidadResponsable})`).join('\n')}
+------------------------------------------------------------------------
+1. AUDITORÍA DE SOPORTES Y TRÁMITES INSTITUCIONALES (${tramitesListos}/${tramites.length}):
+------------------------------------------------------------------------
+${tramites.map(t => `- [${t.estado === 'obtenido' ? 'VERIFICADO EN PLATAFORMA' : 'PENDIENTE DE SUBSANACIÓN'}] ${t.nombre} -> Entidad: ${t.entidadResponsable}`).join('\n')}
 
-ESTADO DE LEVANTAMIENTO EN TERRENO (${terrenoListos}/${reqTerreno.length}):
-${reqTerreno.map(r => `- [${r.estado === 'cargado' ? 'CARGADO' : 'PENDIENTE'}] ${r.titulo}: ${r.valorRegistrado || 'No suministrado'}`).join('\n')}
+------------------------------------------------------------------------
+2. AUDITORÍA DE LEVANTAMIENTO EN TERRENO Y EVIDENCIAS REALES (${terrenoListos}/${reqTerreno.length}):
+------------------------------------------------------------------------
+${reqTerreno.map(r => `- [${r.estado === 'cargado' ? 'EVIDENCIA CARGADA' : 'PENDIENTE DE PRUEBA DE CAMPO'}] ${r.titulo}: ${r.valorRegistrado || 'No suministrado por el operador'}`).join('\n')}
 
-ORDEN PARA EL COPILOTO SENIOR:
-Analizar la viabilidad técnica y presupuestal bajo normativa oficial colombiana. Dictar lineamientos exactos de APUs, mitigación de riesgos y subsanaciones necesarias para que este proyecto obtenga calificación perfecta ante el DNP y los Ministerios.`;
+------------------------------------------------------------------------
+3. MATRIZ DE VERACIDAD DE DATOS (CRITERIO PRESIDENCIAL / DNP / CONTRALORÍA):
+------------------------------------------------------------------------
+- Veredas y Comunidades Compromitentes: ${veredas.join(', ')}
+- Datos Críticos que NO deben ser asumidos como hipótesis:
+  * Trámites pendientes a radicar: ${tramitesPendientesNombres.length > 0 ? tramitesPendientesNombres.join('; ') : 'Ninguno, trámites al 100%'}
+  * Datos técnicos de campo por verificar: ${terrenoFaltantesNombres.length > 0 ? terrenoFaltantesNombres.join('; ') : 'Ninguno, campo al 100%'}
+- REGLA INSTITUCIONAL: Si un dato técnico (códigos DANE, aforo, RETIE, WGS84) no está probado, NO inventar ni llenar con texto ficticio; debe ordenarse su consecución prioritaria.
+
+------------------------------------------------------------------------
+4. ORDEN VINCULANTE PARA EL COPILOTO SENIOR:
+------------------------------------------------------------------------
+1. Dictaminar la viabilidad técnica y legal del proyecto bajo los manuales del ${profile.entidadRectora}.
+2. Calibrar los capítulos del presupuesto maestro (APU) con valores de mercado vigentes para Cundinamarca y AIU 12%.
+3. Emitir las directrices exactas de subsanación a registrar en la base de datos Supabase para que la plataforma exija los soportes faltantes al equipo de territorio y reentrene a los bots internos.`;
 
   return {
     codigoReferenciaUnico: codigoRef,
