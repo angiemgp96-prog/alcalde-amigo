@@ -1,6 +1,8 @@
+import { generateTemplateFormatDocx } from '../services/templateFormatService';
 import React, { useState, useEffect } from 'react';
 import { 
   Zap, ShieldCheck, CheckCircle2, Clock, AlertTriangle, Download, 
+  UploadCloud, 
   ArrowLeft, RefreshCw, FileText, ChevronDown, ChevronUp, Bot, 
   Award, Sparkles, Building, Landmark, Scale, Calculator, Layers,
   ExternalLink, Check, Copy, MapPin, Camera, Plus, Trash2, HelpCircle
@@ -17,6 +19,7 @@ import {
   addFieldEvidence, 
   removeFieldEvidence, 
   ProjectFieldData, 
+  FieldEvidenceItem, 
   TipoEvidencia 
 } from '../services/fieldEvidenceService';
 import { 
@@ -123,9 +126,20 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
 
   // Modal para Soporte Personalizado Libre
   const [showAddEvidenceModal, setShowAddEvidenceModal] = useState(false);
-  const [activeReqToFulfill, setActiveReqToFulfill] = useState<RequerimientoTerrenoItem | null>(null);
-  const [reqFulfillValue, setReqFulfillValue] = useState('');
-  const [reqFulfillArchivo, setReqFulfillArchivo] = useState('');
+  // Modal unificado de validación y carga real de soportes
+  const [activeUploadItem, setActiveUploadItem] = useState<{
+    tipoItem: 'tramite' | 'terreno';
+    id: string;
+    nombre: string;
+    descripcion: string;
+    entidad?: string;
+    valorActual?: string;
+    archivoActual?: string;
+  } | null>(null);
+  const [uploadValueInput, setUploadValueInput] = useState('');
+  const [uploadSelectedFile, setUploadSelectedFile] = useState<File | null>(null);
+  const [uploadFileDataUrl, setUploadFileDataUrl] = useState<string>('');
+  const [isGeneratingTemplate, setIsGeneratingTemplate] = useState(false);
   const [newEvTipo, setNewEvTipo] = useState<TipoEvidencia>('soporte_personalizado');
   const [newEvTitulo, setNewEvTitulo] = useState('');
   const [newEvDesc, setNewEvDesc] = useState('');
@@ -231,76 +245,177 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
   };
 
 
-  // Diligenciar o conmutar requerimiento específico de terreno
-  const handleFulfillRequirement = async (e: React.FormEvent) => {
+  // Descargar formato / minuta oficial editable
+  const handleDownloadTemplateForCurrent = async () => {
+    if (!activeUploadItem) return;
+    try {
+      setIsGeneratingTemplate(true);
+      const { blob, nombreArchivo } = await generateTemplateFormatDocx(activeUploadItem.nombre, proyecto, munNombre);
+      downloadFileBlob(blob, nombreArchivo);
+      setDownloadToastMessage(`✓ Minuta oficial descargada: ${nombreArchivo}`);
+      setTimeout(() => setDownloadToastMessage(null), 4000);
+    } catch (e) {
+      console.error('Error generando minuta oficial:', e);
+    } finally {
+      setIsGeneratingTemplate(false);
+    }
+  };
+
+  // Manejar selección de archivo real
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setUploadSelectedFile(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setUploadFileDataUrl(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Guardar y validar soporte real (actualiza estado, blueprint, evidencias y recalcula viabilidad)
+  const handleSubmitValidatedSupport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeReqToFulfill) return;
+    if (!activeUploadItem) return;
 
-    const val = reqFulfillValue.trim() || 'Verificado en terreno';
-    const archivo = reqFulfillArchivo.trim() || `Soporte_${activeReqToFulfill.id}.pdf`;
+    if (!uploadSelectedFile && !activeUploadItem.archivoActual && !uploadValueInput.trim()) {
+      alert('Debes adjuntar el archivo soporte real (PDF/JPG/DOCX) o suministrar el código verificado.');
+      return;
+    }
 
-    // 1. Actualizar requerimiento en Blueprint
-    const updatedReqs = blueprint.requerimientosTerreno.map(r => {
-      if (r.id === activeReqToFulfill.id) {
-        return {
-          ...r,
-          estado: 'cargado' as const,
-          valorRegistrado: val,
-          archivoSoporte: archivo
-        };
+    const archivoNombreFinal = uploadSelectedFile ? uploadSelectedFile.name : (activeUploadItem.archivoActual || `Soporte_${activeUploadItem.id}.pdf`);
+    const valorFinal = uploadValueInput.trim() || 'Verificado y anexado con soporte';
+
+    let updatedBp = { ...blueprint };
+
+    if (activeUploadItem.tipoItem === 'tramite') {
+      // 1. Actualizar trámite a 'obtenido'
+      updatedBp.tramitesInstitucionales = updatedBp.tramitesInstitucionales.map(t => {
+        if (t.id === activeUploadItem.id) {
+          return {
+            ...t,
+            estado: 'obtenido' as const,
+            archivoNombre: archivoNombreFinal,
+            archivoUrl: uploadFileDataUrl || t.archivoUrl
+          };
+        }
+        return t;
+      });
+    } else {
+      // 2. Actualizar requerimiento de terreno a 'cargado'
+      updatedBp.requerimientosTerreno = updatedBp.requerimientosTerreno.map(r => {
+        if (r.id === activeUploadItem.id) {
+          return {
+            ...r,
+            estado: 'cargado' as const,
+            valorRegistrado: valorFinal,
+            archivoSoporte: archivoNombreFinal
+          };
+        }
+        return r;
+      });
+
+      // Sincronizar campos principales de terreno si aplica
+      const currentFd = getProjectFieldData(proyecto.id);
+      if (activeUploadItem.nombre.toLowerCase().includes('dane')) {
+        currentFd.codigoDaneOIdPredio = valorFinal;
+        setDaneInput(valorFinal);
+      } else if (activeUploadItem.nombre.toLowerCase().includes('gps') || activeUploadItem.nombre.toLowerCase().includes('coordenadas')) {
+        currentFd.coordenadasGps = valorFinal;
+        setCoordenadasInput(valorFinal);
+      } else if (activeUploadItem.nombre.toLowerCase().includes('tramo') || activeUploadItem.nombre.toLowerCase().includes('sede')) {
+        currentFd.tramoOInstalacion = valorFinal;
+        setTramoInput(valorFinal);
       }
-      return r;
-    });
+      await saveProjectFieldData(currentFd);
+      setFieldData(currentFd);
+    }
 
-    // 2. Registrar evidencia en fieldData
-    await addFieldEvidence(proyecto.id, {
-      tipo: activeReqToFulfill.tipo === 'fotografia' ? 'foto_infraestructura' : activeReqToFulfill.tipo === 'acta_comunitaria' ? 'acta_comunitaria' : 'soporte_personalizado',
-      titulo: activeReqToFulfill.titulo,
-      descripcion: `${activeReqToFulfill.descripcion} - Valor: ${val}`,
-      archivoNombre: archivo,
-      registradoPor: 'Comisión Territorial'
-    });
-
-    // Sincronizar campos principales de terreno si aplica
+    // 3. Registrar o sobreescribir evidencia en fieldData sin saturar almacenamiento
     const currentFd = getProjectFieldData(proyecto.id);
-    if (activeReqToFulfill.titulo.toLowerCase().includes('dane')) {
-      currentFd.codigoDaneOIdPredio = val;
-      setDaneInput(val);
-    } else if (activeReqToFulfill.titulo.toLowerCase().includes('gps') || activeReqToFulfill.titulo.toLowerCase().includes('coordenadas')) {
-      currentFd.coordenadasGps = val;
-      setCoordenadasInput(val);
-    } else if (activeReqToFulfill.titulo.toLowerCase().includes('tramo') || activeReqToFulfill.titulo.toLowerCase().includes('sede')) {
-      currentFd.tramoOInstalacion = val;
-      setTramoInput(val);
+    const existingIdx = currentFd.evidencias.findIndex(ev => ev.titulo === activeUploadItem.nombre);
+    const newEvidenceItem: FieldEvidenceItem = {
+      id: existingIdx !== -1 ? currentFd.evidencias[existingIdx].id : `ev_${Date.now()}`,
+      proyectoId: proyecto.id,
+      tipo: activeUploadItem.tipoItem === 'tramite' ? 'certificado_oficial' : 'soporte_personalizado',
+      titulo: activeUploadItem.nombre,
+      descripcion: `${activeUploadItem.descripcion} - Valor: ${valorFinal}`,
+      archivoNombre: archivoNombreFinal,
+      archivoUrl: uploadFileDataUrl || undefined,
+      fechaRegistro: new Date().toISOString(),
+      registradoPor: 'Comisión Territorial',
+      estadoValidacion: 'validado_conforme'
+    };
+
+    if (existingIdx !== -1) {
+      currentFd.evidencias[existingIdx] = newEvidenceItem;
+    } else {
+      currentFd.evidencias.push(newEvidenceItem);
     }
     await saveProjectFieldData(currentFd);
     setFieldData(currentFd);
 
-    // 3. Recalcular Score de Viabilidad DNP
-    const tramitesListos = blueprint.tramitesInstitucionales.filter(t => t.estado === 'obtenido').length;
-    const terrenoListos = updatedReqs.filter(r => r.estado === 'cargado').length;
-    const scoreTramites = (tramitesListos / blueprint.tramitesInstitucionales.length) * 35;
-    const scoreTerreno = (terrenoListos / updatedReqs.length) * 35;
+    // 4. Recalcular Viabilidad DNP en tiempo real
+    const tramitesListos = updatedBp.tramitesInstitucionales.filter(t => t.estado === 'obtenido').length;
+    const terrenoListos = updatedBp.requerimientosTerreno.filter(r => r.estado === 'cargado').length;
+    const scoreTramites = (tramitesListos / updatedBp.tramitesInstitucionales.length) * 35;
+    const scoreTerreno = updatedBp.requerimientosTerreno.length > 0 ? (terrenoListos / updatedBp.requerimientosTerreno.length) * 35 : 35;
     const scoreTotal = Math.min(100, Math.round(scoreTramites + scoreTerreno + 30));
 
-    const updatedBp = {
-      ...blueprint,
-      requerimientosTerreno: updatedReqs,
-      porcentajeViabilidadDnp: scoreTotal,
-      colorSemaforo: (scoreTotal >= 90 ? 'verde' : scoreTotal >= 60 ? 'amarillo' : 'rojo') as 'verde' | 'amarillo' | 'rojo'
-    };
+    updatedBp.porcentajeViabilidadDnp = scoreTotal;
+    updatedBp.colorSemaforo = (scoreTotal >= 90 ? 'verde' : scoreTotal >= 60 ? 'amarillo' : 'rojo') as 'verde' | 'amarillo' | 'rojo';
+
+    // 5. Actualizar en vivo el prompt del Canal Copiloto Senior
+    const tramitesPendientes = updatedBp.tramitesInstitucionales.filter(t => t.estado !== 'obtenido').map(t => `${t.nombre} (${t.entidadResponsable})`);
+    const terrenoPendientes = updatedBp.requerimientosTerreno.filter(r => r.estado !== 'cargado').map(r => r.titulo);
+    
+    updatedBp.promptCopilotoSenior = `REPORTE MAESTRO DE EXPEDIENTE - DUAL AI COPILOTO SENIOR
+========================================================================
+CÓDIGO ÚNICO: ${updatedBp.codigoReferenciaUnico}
+PROYECTO: "${proyecto.nombre_proyecto}"
+MUNICIPIO: Caparrapí (Cundinamarca)
+SECTOR DNP: ${sectorProfile.nombreSector}
+ENTIDAD RECTORA: ${sectorProfile.entidadRectora}
+PRESUPUESTO ESTIMADO: $${updatedBp.presupuestoEstimadoCop.toLocaleString('es-CO')} COP
+POBLACIÓN BENEFICIARIA: ${updatedBp.poblacionBeneficiaria.toLocaleString('es-CO')} habitantes focalizados (${updatedBp.localizacionVeredas.join(', ')})
+CLAMOR CIUDADANO (VOZ DEL PUEBLO): "${updatedBp.problematicaOrigen}"
+VIABILIDAD ACTUAL ESTIMADA: ${scoreTotal}% (${scoreTotal >= 90 ? 'EXPEDIENTE 100% BLINDADO' : 'EN FASE DE SUBSANACIÓN Y LEVANTAMIENTO'})
+
+------------------------------------------------------------------------
+1. AUDITORÍA DE SOPORTES Y TRÁMITES INSTITUCIONALES (${tramitesListos}/${updatedBp.tramitesInstitucionales.length}):
+------------------------------------------------------------------------
+${updatedBp.tramitesInstitucionales.map(t => `- [${t.estado === 'obtenido' ? `VERIFICADO - ARCHIVO: ${t.archivoNombre || 'Anexado'}` : 'PENDIENTE DE SUBSANACIÓN'}] ${t.nombre} -> Entidad: ${t.entidadResponsable}`).join('\n')}
+
+------------------------------------------------------------------------
+2. AUDITORÍA DE LEVANTAMIENTO EN TERRENO Y EVIDENCIAS REALES (${terrenoListos}/${updatedBp.requerimientosTerreno.length}):
+------------------------------------------------------------------------
+${updatedBp.requerimientosTerreno.map(r => `- [${r.estado === 'cargado' ? `EVIDENCIA CARGADA: ${r.valorRegistrado || 'Verificado'} (${r.archivoSoporte || 'Soporte.pdf'})` : 'PENDIENTE DE PRUEBA DE CAMPO'}] ${r.titulo}`).join('\n')}
+
+------------------------------------------------------------------------
+3. MATRIZ DE VERACIDAD DE DATOS (CRITERIO PRESIDENCIAL / DNP / CONTRALORÍA):
+------------------------------------------------------------------------
+- Veredas y Comunidades Compromitentes: ${updatedBp.localizacionVeredas.join(', ')}
+- Datos Críticos que NO deben ser asumidos como hipótesis:
+  * Trámites pendientes: ${tramitesPendientes.length > 0 ? tramitesPendientes.join('; ') : 'Ninguno, trámites al 100%'}
+  * Campo por verificar: ${terrenoPendientes.length > 0 ? terrenoPendientes.join('; ') : 'Ninguno, campo al 100%'}
+- REGLA INSTITUCIONAL: Soportes verificados física y documentalmente en plataforma.`;
 
     setBlueprint(updatedBp);
     await saveMasterBlueprint(updatedBp);
 
-    setActiveReqToFulfill(null);
-    setReqFulfillValue('');
-    setReqFulfillArchivo('');
-    setDownloadToastMessage(`✓ Requerimiento verificado: ${activeReqToFulfill.titulo} (Viabilidad: ${scoreTotal}%)`);
-    setTimeout(() => setDownloadToastMessage(null), 4000);
+    setActiveUploadItem(null);
+    setUploadSelectedFile(null);
+    setUploadFileDataUrl('');
+    setUploadValueInput('');
+
+    setDownloadToastMessage(`✓ Soporte guardado y validado: ${activeUploadItem.nombre} (Viabilidad: ${scoreTotal}%)`);
+    setTimeout(() => setDownloadToastMessage(null), 4500);
   };
 
-  const handleToggleReqQuick = async (reqId: string) => {
+    const handleToggleReqQuick = async (reqId: string) => {
     const updatedReqs = blueprint.requerimientosTerreno.map(r => {
       if (r.id === reqId) {
         const nextState: 'pendiente' | 'cargado' = r.estado === 'cargado' ? 'pendiente' : 'cargado';
@@ -740,18 +855,52 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
                       <span className="text-[10px] font-mono text-cyan-400 block">Entidad: {t.entidadResponsable}</span>
                     </div>
 
-                    <button
-                      onClick={() => handleToggleTramite(t.id)}
-                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap border ${
-                        t.estado === 'obtenido'
-                          ? 'bg-emerald-950/80 border-emerald-700 text-emerald-300'
-                          : t.estado === 'en_tramite'
-                          ? 'bg-amber-950/80 border-amber-700 text-amber-300'
-                          : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {t.estado === 'obtenido' ? '✓ Obtenido' : t.estado === 'en_tramite' ? '⏳ En Trámite' : '○ Pendiente'}
-                    </button>
+                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                      {t.estado === 'obtenido' ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => {
+                              setActiveUploadItem({
+                                tipoItem: 'tramite',
+                                id: t.id,
+                                nombre: t.nombre,
+                                descripcion: t.descripcion,
+                                entidad: t.entidadResponsable,
+                                archivoActual: t.archivoNombre
+                              });
+                              setUploadValueInput('');
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-950/90 border border-emerald-600 text-emerald-300 text-[10px] font-black uppercase cursor-pointer hover:bg-emerald-900/60 flex items-center gap-1"
+                            title="Ver o reemplazar soporte"
+                          >
+                            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                            <span>✓ Obtenido (Ver/Cambiar)</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setActiveUploadItem({
+                              tipoItem: 'tramite',
+                              id: t.id,
+                              nombre: t.nombre,
+                              descripcion: t.descripcion,
+                              entidad: t.entidadResponsable
+                            });
+                            setUploadValueInput('');
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-[10px] font-black uppercase cursor-pointer shadow-md flex items-center gap-1"
+                        >
+                          <FileText className="w-3 h-3" />
+                          <span>Anexar Soporte</span>
+                        </button>
+                      )}
+                      {t.archivoNombre && (
+                        <span className="text-[9px] font-mono text-emerald-400 truncate max-w-[130px]">
+                          📎 {t.archivoNombre}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -814,23 +963,40 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
                       <div className="flex items-center gap-2 shrink-0">
                         {req.estado === 'cargado' ? (
                           <button
-                            onClick={() => handleToggleReqQuick(req.id)}
-                            className="px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-300 text-[10px] font-black uppercase cursor-pointer hover:bg-emerald-900/60"
-                            title="Clic para conmutar estado"
+                            onClick={() => {
+                              setActiveUploadItem({
+                                tipoItem: 'terreno',
+                                id: req.id,
+                                nombre: req.titulo,
+                                descripcion: req.descripcion,
+                                valorActual: req.valorRegistrado,
+                                archivoActual: req.archivoSoporte
+                              });
+                              setUploadValueInput(req.valorRegistrado || '');
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-950/90 border border-emerald-600 text-emerald-300 text-[10px] font-black uppercase cursor-pointer hover:bg-emerald-900/60 flex items-center gap-1"
+                            title="Ver o reemplazar evidencia"
                           >
-                            ✓ Cargado
+                            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                            <span>✓ Cargado (Ver/Cambiar)</span>
                           </button>
                         ) : (
                           <button
                             onClick={() => {
-                              setActiveReqToFulfill(req);
-                              setReqFulfillValue(req.valorRegistrado || '');
-                              setReqFulfillArchivo('');
+                              setActiveUploadItem({
+                                tipoItem: 'terreno',
+                                id: req.id,
+                                nombre: req.titulo,
+                                descripcion: req.descripcion,
+                                valorActual: req.valorRegistrado,
+                                archivoActual: req.archivoSoporte
+                              });
+                              setUploadValueInput(req.valorRegistrado || '');
                             }}
-                            className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-black uppercase cursor-pointer shadow-md flex items-center gap-1"
+                            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-[10px] font-black uppercase cursor-pointer shadow-md flex items-center gap-1"
                           >
-                            <Plus className="w-3 h-3" />
-                            <span>Diligenciar Soporte</span>
+                            <FileText className="w-3 h-3" />
+                            <span>Anexar Evidencia</span>
                           </button>
                         )}
                       </div>
@@ -908,65 +1074,105 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
 
           {/* MODAL PARA AGREGAR SOPORTE LIBRE */}
           
-          {/* MODAL DE DILIGENCIAMIENTO RÁPIDO DE REQUERIMIENTO ESPECÍFICO */}
-          {activeReqToFulfill && (
-            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-slate-900 border border-cyan-800/80 w-full max-w-lg rounded-3xl p-6 space-y-4 shadow-2xl animate-scaleUp">
+          {/* MODAL UNIFICADO DE CARGA Y VALIDACIÓN REAL DE SOPORTES CON DESCARGA DE MINUTA */}
+          {activeUploadItem && (
+            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+              <div className="bg-slate-900 border border-cyan-700/80 w-full max-w-lg rounded-3xl p-6 space-y-4 shadow-2xl animate-scaleUp">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <div>
-                    <span className="text-[10px] font-black uppercase text-cyan-400 block">Diligenciar Requerimiento Habilitante</span>
-                    <h3 className="text-sm font-bold text-white">{activeReqToFulfill.titulo}</h3>
+                    <span className="text-[10px] font-black uppercase text-cyan-400 block tracking-wider">
+                      {activeUploadItem.tipoItem === 'tramite' ? 'TRÁMITE INSTITUCIONAL HABILITANTE' : 'REQUERIMIENTO DE TERRENO Y EVIDENCIA'}
+                    </span>
+                    <h3 className="text-sm font-bold text-white">{activeUploadItem.nombre}</h3>
                   </div>
                   <button 
-                    onClick={() => setActiveReqToFulfill(null)}
+                    onClick={() => {
+                      setActiveUploadItem(null);
+                      setUploadSelectedFile(null);
+                    }}
                     className="text-slate-400 hover:text-white text-xs font-bold cursor-pointer"
                   >
                     ✕ Cerrar
                   </button>
                 </div>
 
-                <form onSubmit={handleFulfillRequirement} className="space-y-4 text-xs">
-                  <p className="text-slate-300 text-[11px] leading-relaxed bg-slate-950 p-3 rounded-xl border border-slate-800">
-                    {activeReqToFulfill.descripcion}
-                  </p>
+                {/* BOTÓN DE DESCARGA DE MINUTA OFICIAL MODELO */}
+                <div className="p-3 rounded-2xl bg-indigo-950/40 border border-indigo-800/60 flex items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <span className="text-[11px] font-bold text-indigo-300 block">¿No tienes el documento redactado?</span>
+                    <p className="text-[10px] text-slate-400 leading-tight">
+                      Descarga la minuta oficial en Word lista para modificar, firmar y cargar aquí.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDownloadTemplateForCurrent}
+                    disabled={isGeneratingTemplate}
+                    className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase cursor-pointer shrink-0 shadow flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{isGeneratingTemplate ? 'Generando...' : 'Descargar Minuta'}</span>
+                  </button>
+                </div>
 
-                  <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-                      Dato Técnico o Valor Verificado:
+                <form onSubmit={handleSubmitValidatedSupport} className="space-y-4 text-xs">
+                  <div className="space-y-1">
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block">
+                      Dato Técnico, Radicado o Valor Verificado:
                     </label>
                     <input
                       type="text"
-                      required
-                      value={reqFulfillValue}
-                      onChange={(e) => setReqFulfillValue(e.target.value)}
+                      value={uploadValueInput}
+                      onChange={(e) => setUploadValueInput(e.target.value)}
                       placeholder={
-                        activeReqToFulfill.titulo.toLowerCase().includes('dane')
-                          ? 'Ej. 225148000123 (Sedes San Carlos, El Dinde, etc.)'
-                          : activeReqToFulfill.titulo.toLowerCase().includes('gps') || activeReqToFulfill.titulo.toLowerCase().includes('coordenadas')
-                          ? 'Ej. Lat: 5.3421° N, Long: -74.4982° W (Línea vista 32° N)'
-                          : 'Ej. Acta de socialización comunitaria firmada por 42 familias'
+                        activeUploadItem.nombre.toLowerCase().includes('dane')
+                          ? 'Ej. DANE 225148000123 (Sedes San Carlos, El Dinde, etc.)'
+                          : activeUploadItem.nombre.toLowerCase().includes('retie')
+                          ? 'Ej. Radicado Enel Colombia N° 2026-ENEL-84910'
+                          : 'Ej. Aprobado por Consejo Directivo / Radicado Oficial'
                       }
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-medium focus:border-cyan-500 focus:outline-none"
                     />
                   </div>
 
-                  <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-                      Nombre de Archivo Soporte o Constancia (PDF / JPG):
+                  {/* DROPZONE DE ARCHIVO REAL */}
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block">
+                      Adjuntar Archivo Soporte Real (PDF, DOCX, JPG, PNG):
                     </label>
-                    <input
-                      type="text"
-                      value={reqFulfillArchivo}
-                      onChange={(e) => setReqFulfillArchivo(e.target.value)}
-                      placeholder="Ej. CERTIFICADO_DANE_SECRETARIA_EDUCACION.pdf"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:border-cyan-500 focus:outline-none"
-                    />
+                    <div className="p-4 rounded-2xl bg-slate-950 border-2 border-dashed border-cyan-800/80 hover:border-cyan-500 transition-all text-center space-y-2">
+                      <input 
+                        type="file" 
+                        id="support-file-input"
+                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                        onChange={handleFileChange}
+                        className="hidden"
+                      />
+                      <label htmlFor="support-file-input" className="cursor-pointer block space-y-1">
+                        <UploadCloud className="w-8 h-8 text-cyan-400 mx-auto" />
+                        <span className="text-xs font-bold text-cyan-300 block">
+                          {uploadSelectedFile ? uploadSelectedFile.name : 'Haz clic para seleccionar o arrastra el archivo aquí'}
+                        </span>
+                        <span className="text-[10px] text-slate-500 block">
+                          {uploadSelectedFile ? `Tamaño: ${Math.round(uploadSelectedFile.size / 1024)} KB` : 'PDF, DOCX o Fotos de alta resolución. Se sobreescribe para no saturar la base de datos.'}
+                        </span>
+                      </label>
+                    </div>
+
+                    {activeUploadItem.archivoActual && !uploadSelectedFile && (
+                      <span className="text-[10px] text-emerald-400 font-mono block">
+                        Archivo actualmente anexado: 📎 {activeUploadItem.archivoActual}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
                     <button
                       type="button"
-                      onClick={() => setActiveReqToFulfill(null)}
+                      onClick={() => {
+                        setActiveUploadItem(null);
+                        setUploadSelectedFile(null);
+                      }}
                       className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer hover:bg-slate-700"
                     >
                       Cancelar
@@ -982,7 +1188,7 @@ export const AutonomousWorkstationView: React.FC<AutonomousWorkstationViewProps>
               </div>
             </div>
           )}
-
+          
           {showAddEvidenceModal && (
             <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-3xl p-6 space-y-4 shadow-2xl">

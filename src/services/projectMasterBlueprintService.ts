@@ -18,6 +18,7 @@ export interface TramiteInstitucionalItem {
   descripcion: string;
   estado: 'pendiente' | 'en_tramite' | 'obtenido';
   archivoNombre?: string;
+  archivoSoporte?: string;
   archivoUrl?: string;
   esCriticoParaViabilidad: boolean;
 }
@@ -29,6 +30,7 @@ export interface RequerimientoTerrenoItem {
   descripcion: string;
   valorRegistrado?: string;
   archivoNombre?: string;
+  archivoSoporte?: string;
   archivoUrl?: string;
   estado: 'pendiente' | 'cargado';
 }
