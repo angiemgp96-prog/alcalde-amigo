@@ -170,24 +170,24 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 )}
               </button>
 
-              {/* AUDITORÍA (DATOS ABIERTOS COLOMBIA) - PROTAGONISTA */}
+              {/* BOTÓN PROTAGONISTA APARTE A LA DERECHA: AUDITORÍA EN VIVO */}
               <button
                 onClick={() => setActiveTab('auditoria')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                className={`ml-2 flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-black transition-all cursor-pointer shrink-0 ${
                   activeTab === 'auditoria'
-                    ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/30 border border-emerald-300 ring-2 ring-emerald-400/40'
-                    : 'bg-gradient-to-r from-emerald-950 to-teal-950 text-emerald-300 hover:text-white border border-emerald-500/50 shadow-md'
+                    ? 'bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-slate-950 shadow-xl shadow-emerald-500/40 border-2 border-white ring-2 ring-emerald-400'
+                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 border border-emerald-300/60 shadow-lg shadow-emerald-900/40'
                 }`}
                 title="Auditoría en vivo desde SECOP II / Datos Abiertos"
               >
                 <span>🔎</span>
                 <span>Auditoría</span>
-                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-emerald-400 text-slate-950">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-950 text-emerald-300">
                   EN VIVO
                 </span>
               </button>
 
-              {/* CONTROL CIUDADANO */}
+              {/* VEEDURÍA & PETICIÓN */}
               <button
                 onClick={() => setActiveTab('control')}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
@@ -198,7 +198,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 title="Entidades de vigilancia y Derecho de Petición"
               >
                 <span>⚖️</span>
-                <span>Control</span>
+                <span>Veeduría & Petición</span>
               </button>
 
               {/* MÓDULOS DE ADMINISTRADOR (SOLO SI SE ESCRIBE 0777 O VÍA MODAL) */}
