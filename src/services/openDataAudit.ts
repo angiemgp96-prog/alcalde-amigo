@@ -407,7 +407,7 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
       contratosConAlerta: alertas.length,
       totalDineroEnAlertasCop,
       topContratistas,
-      alertas: alertas.slice(0, 12),
+      alertas,
       contratos
     };
   } catch (err: any) {

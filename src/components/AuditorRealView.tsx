@@ -431,33 +431,95 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                   No se detectaron alertas automáticas (adiciones, prórrogas o contratos vencidos en ejecución) en esta muestra de SECOP II.
                 </div>
               ) : (
-                <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-                  {auditResult.alertas.map(alerta => (
-                    <div
-                      key={alerta.id}
-                      className={`p-4 rounded-2xl border text-xs space-y-1.5 ${
-                        alerta.severidad === 'alta'
-                          ? 'bg-red-50/70 border-red-200 text-red-950'
-                          : 'bg-amber-50/70 border-amber-200 text-amber-950'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-black">{alerta.titulo}</span>
-                        {alerta.urlFuente && (
-                          <a
-                            href={alerta.urlFuente}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-bold underline hover:opacity-80 shrink-0"
-                          >
-                            <span>Verificar</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
-                      </div>
-                      <p className="text-slate-700 leading-relaxed">{alerta.descripcion}</p>
-                    </div>
-                  ))}
+                <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                  {(() => {
+                    const groups = [
+                      {
+                        key: 'overpay',
+                        label: '🚨 Sobrepagos detectados (pagado > contratado)',
+                        severidad: 'alta',
+                        items: auditResult.alertas.filter(a => a.id.startsWith('overpay-'))
+                      },
+                      {
+                        key: 'direct',
+                        label: '🚨 Contratación Directa ("a dedo") >= $50M a privados',
+                        severidad: 'alta',
+                        items: auditResult.alertas.filter(a => a.id.startsWith('direct-'))
+                      },
+                      {
+                        key: 'venc-grave',
+                        label: '🚨 Contratos vencidos hace más de 30 días sin cerrar',
+                        severidad: 'alta',
+                        items: auditResult.alertas.filter(a => a.id.startsWith('venc-') && a.severidad === 'alta')
+                      },
+                      {
+                        key: 'conc',
+                        label: '🚨 Concentración en contratistas privados (3+ contratos)',
+                        severidad: 'alta',
+                        items: auditResult.alertas.filter(a => a.id.startsWith('conc-'))
+                      },
+                      {
+                        key: 'venc-media',
+                        label: '🟡 Contratos vencidos entre 8 y 30 días en ejecución',
+                        severidad: 'media',
+                        items: auditResult.alertas.filter(a => a.id.startsWith('venc-') && a.severidad === 'media')
+                      },
+                      {
+                        key: 'add',
+                        label: '🟡 Contratos con Adición o Prórroga detectada',
+                        severidad: 'media',
+                        items: auditResult.alertas.filter(a => a.id.startsWith('add-'))
+                      },
+                      {
+                        key: 'venc-menor',
+                        label: '⚪ Desfases menores (1 a 7 días) aún en ejecución',
+                        severidad: 'info',
+                        items: auditResult.alertas.filter(a => a.id.startsWith('venc-') && a.severidad === 'info')
+                      }
+                    ].filter(g => g.items.length > 0);
+
+                    return groups.map((g, gIdx) => (
+                      <details
+                        key={g.key}
+                        open={gIdx === 0}
+                        className={`rounded-2xl border text-xs ${
+                          g.severidad === 'alta'
+                            ? 'bg-red-50/70 border-red-200 text-red-950'
+                            : g.severidad === 'media'
+                            ? 'bg-amber-50/70 border-amber-200 text-amber-950'
+                            : 'bg-slate-50 border-slate-200 text-slate-800'
+                        }`}
+                      >
+                        <summary className="p-3.5 font-black cursor-pointer flex items-center justify-between gap-2 select-none">
+                          <span>{g.label}</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-white/80 border border-current/20 font-mono text-[11px] shrink-0">
+                            {g.items.length} caso(s) • Ver todos
+                          </span>
+                        </summary>
+                        <div className="px-3.5 pb-3.5 space-y-2 border-t border-black/5 pt-2.5">
+                          {g.items.map(alerta => (
+                            <div key={alerta.id} className="p-3 rounded-xl bg-white/90 border border-black/10 space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-slate-900">{alerta.titulo}</span>
+                                {alerta.urlFuente && (
+                                  <a
+                                    href={alerta.urlFuente}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 underline hover:opacity-80 shrink-0"
+                                  >
+                                    <span>Verificar</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+                              <p className="text-slate-600 leading-relaxed">{alerta.descripcion}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    ));
+                  })()}
                 </div>
               )}
             </div>
