@@ -31,9 +31,10 @@ Cordial saludo,
 En ejercicio del derecho fundamental de petición y control ciudadano, solicito respetuosamente se me informe y entregue copia digital verificable de:
 
 1. Ejecución presupuestal detallada (apropiación inicial, definitiva, compromisos y pagos) del Plan Plurianual de Inversiones (PPI) y el Plan Operativo Anual de Inversiones (POAI) vigente para ${territoryName}.
-2. Estado actual de cumplimiento físico y financiero (en porcentaje exacto) de las metas del Plan de Desarrollo vigente.${
+2. Copia de los decretos y acuerdos de traslados presupuestales expedidos durante la vigencia, discriminando los rubros/proyectos contracreditados (de donde salió el dinero) y los rubros/proyectos acreditados (a donde ingresó el dinero).
+3. Estado actual de cumplimiento físico y financiero (en porcentaje exacto) de las metas del Plan de Desarrollo vigente.${
     cachedAudit && cachedAudit.alertas.length > 0
-      ? `\n3. Aclaración sobre los ${cachedAudit.alertas.length} hallazgos/alertas observados en Datos Abiertos (SECOP II) a fecha ${cachedAudit.fechaConsulta}, incluyendo actas de liquidación o justificación técnica de adiciones/prórrogas.`
+      ? `\n4. Aclaración sobre los ${cachedAudit.alertas.length} hallazgos/alertas observados en Datos Abiertos (SECOP II) a fecha ${cachedAudit.fechaConsulta}, incluyendo actas de liquidación o justificación técnica de adiciones/prórrogas.`
       : ''
   }
 

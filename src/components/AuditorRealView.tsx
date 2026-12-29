@@ -32,7 +32,14 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
   cachedAudit,
   isTerritoryLocked = false
 }) => {
-  const [activeSection, setActiveSection] = useState<'contratos' | 'paa' | 'licitaciones'>('contratos');
+  const [activeSection, setActiveSection] = useState<'contratos' | 'paa' | 'licitaciones' | 'cruce'>('contratos');
+  const [cruceEneroText, setCruceEneroText] = useState('');
+  const [cruceCierreText, setCruceCierreText] = useState('');
+  const [cruceResult, setCruceResult] = useState<{
+    relleno: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number }>;
+    traslados: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number }>;
+    iguales: Array<{ nombre: string; valorInicial: number }>;
+  } | null>(null);
   const [paaData, setPaaData] = useState<{ items: PaaItem[]; resumenPorAnio: PaaYearSummary[]; error?: string } | null>(null);
   const [loadingPaa, setLoadingPaa] = useState(false);
   const [tendersData, setTendersData] = useState<{ tenders: PublicTenderItem[]; error?: string } | null>(null);
@@ -313,6 +320,21 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             <span>🏛️ Licitaciones Públicas</span>
             <span className={`text-[10px] font-medium ${activeSection === 'licitaciones' ? 'text-emerald-100' : 'text-slate-500'}`}>
               Concursos abiertos previos
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection('cruce')}
+            title="Compara Enero vs. Cierre para detectar proyectos relleno y traslados"
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex flex-col items-start ${
+              activeSection === 'cruce'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'bg-indigo-50 text-indigo-900 border border-indigo-200 hover:bg-indigo-100'
+            }`}
+          >
+            <span>⚖️ Cruce PAA: Relleno vs. Traslados</span>
+            <span className={`text-[10px] font-medium ${activeSection === 'cruce' ? 'text-indigo-100' : 'text-indigo-600'}`}>
+              Compara Enero vs. Cierre
             </span>
           </button>
         </div>
@@ -940,6 +962,173 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+        </div>
+      )}
+      {/* PESTAÑA 4: CRUCE PAA (ENERO VS CIERRE: RELLENO VS TRASLADOS) */}
+      {activeSection === 'cruce' && (
+        <div className="bg-white rounded-3xl p-6 border border-indigo-200 shadow-sm space-y-6">
+          <div className="border-b border-slate-100 pb-3">
+            <h3 className="text-lg font-black text-slate-900">
+              ⚖️ Comparador de PAA: Proyectos "Relleno" vs. Traslados Presupuestales
+            </h3>
+            <p className="text-xs text-slate-600 mt-1">
+              Sube o pega los datos del <strong>PAA Inicial (Enero / Res. 005)</strong> y del <strong>PAA Cierre (Res. 750)</strong> en formato CSV o copiado directo desde Excel (Nombre del proyecto + Valor).
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-black text-slate-800">1. PAA Inicial (Enero / Res. 005)</label>
+                <input
+                  type="file"
+                  accept=".csv,.txt,.tsv"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) f.text().then(t => setCruceEneroText(t));
+                  }}
+                  className="text-[11px] text-slate-600"
+                />
+              </div>
+              <textarea
+                rows={5}
+                value={cruceEneroText}
+                onChange={(e) => setCruceEneroText(e.target.value)}
+                placeholder="Pega aquí las filas de Excel o sube el CSV (Ej: Mejoramiento vía rural; 150000000)"
+                className="w-full p-3 rounded-xl border border-slate-300 text-xs font-mono bg-slate-50"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-black text-slate-800">2. PAA Cierre / Actualización (Res. 750)</label>
+                <input
+                  type="file"
+                  accept=".csv,.txt,.tsv"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) f.text().then(t => setCruceCierreText(t));
+                  }}
+                  className="text-[11px] text-slate-600"
+                />
+              </div>
+              <textarea
+                rows={5}
+                value={cruceCierreText}
+                onChange={(e) => setCruceCierreText(e.target.value)}
+                placeholder="Pega aquí las filas de cierre o sube el CSV (Ej: Dotación tecnológica; 210000000)"
+                className="w-full p-3 rounded-xl border border-slate-300 text-xs font-mono bg-slate-50"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const parseRows = (raw: string) => {
+                const map = new Map<string, { nombre: string; valor: number }>();
+                raw.split(/\r?\n/).forEach(line => {
+                  const trimmed = line.trim();
+                  if (!trimmed) return;
+                  const parts = trimmed.split(/[\t;]|,(?=(?:[^"]*"[^"]*")*[^"]*$)/);
+                  const nombre = (parts[0] || '').replace(/^"|"$/g, '').trim();
+                  if (!nombre || nombre.toLowerCase().includes('descripcion') || nombre.toLowerCase().includes('proyecto')) return;
+                  const lastPart = parts[parts.length - 1] || '0';
+                  const num = parseFloat(lastPart.replace(/[^0-9.-]/g, '')) || 0;
+                  const key = nombre.toLowerCase().slice(0, 80);
+                  const prev = map.get(key);
+                  map.set(key, { nombre, valor: (prev?.valor || 0) + num });
+                });
+                return map;
+              };
+
+              const mEnero = parseRows(cruceEneroText);
+              const mCierre = parseRows(cruceCierreText);
+              const relleno: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number }> = [];
+              const traslados: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number }> = [];
+              const iguales: Array<{ nombre: string; valorInicial: number }> = [];
+
+              mEnero.forEach((vIni, key) => {
+                const vFin = mCierre.get(key);
+                if (!vFin) {
+                  relleno.push({ nombre: vIni.nombre, valorInicial: vIni.valor, valorFinal: 0, diferencia: -vIni.valor });
+                } else if (vFin.valor < vIni.valor) {
+                  relleno.push({ nombre: vIni.nombre, valorInicial: vIni.valor, valorFinal: vFin.valor, diferencia: vFin.valor - vIni.valor });
+                } else if (vFin.valor > vIni.valor) {
+                  traslados.push({ nombre: vIni.nombre, valorInicial: vIni.valor, valorFinal: vFin.valor, diferencia: vFin.valor - vIni.valor });
+                } else {
+                  iguales.push({ nombre: vIni.nombre, valorInicial: vIni.valor });
+                }
+              });
+
+              mCierre.forEach((vFin, key) => {
+                if (!mEnero.has(key)) {
+                  traslados.push({ nombre: vFin.nombre, valorInicial: 0, valorFinal: vFin.valor, diferencia: vFin.valor });
+                }
+              });
+
+              setCruceResult({ relleno, traslados, iguales });
+            }}
+            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shadow-md cursor-pointer"
+          >
+            ⚖️ Cruzar Enero vs. Cierre Ahora
+          </button>
+
+          {cruceResult && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2">
+                <h4 className="text-xs font-black text-red-900">
+                  🔴 Proyectos "Relleno" / Desfinanciados ({cruceResult.relleno.length})
+                </h4>
+                <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+                  {cruceResult.relleno.length === 0 ? (
+                    <p className="text-slate-500">Ninguno detectado.</p>
+                  ) : cruceResult.relleno.map((r, i) => (
+                    <div key={i} className="bg-white p-2.5 rounded-xl border border-red-100">
+                      <div className="font-bold text-slate-900">{r.nombre}</div>
+                      <div className="text-[11px] font-mono text-red-700">
+                        Inicial: {formatCOP(r.valorInicial)} → Cierre: {formatCOP(r.valorFinal)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+                <h4 className="text-xs font-black text-emerald-900">
+                  🟢 Proyectos Nuevos o Con Adición ({cruceResult.traslados.length})
+                </h4>
+                <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+                  {cruceResult.traslados.length === 0 ? (
+                    <p className="text-slate-500">Ninguno detectado.</p>
+                  ) : cruceResult.traslados.map((t, i) => (
+                    <div key={i} className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                      <div className="font-bold text-slate-900">{t.nombre}</div>
+                      <div className="text-[11px] font-mono text-emerald-700">
+                        Inicial: {formatCOP(t.valorInicial)} → Cierre: {formatCOP(t.valorFinal)} (+{formatCOP(t.diferencia)})
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
+                <h4 className="text-xs font-black text-slate-900">
+                  ✅ Ejecutados Tal Cual ({cruceResult.iguales.length})
+                </h4>
+                <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+                  {cruceResult.iguales.length === 0 ? (
+                    <p className="text-slate-500">Ninguno detectado.</p>
+                  ) : cruceResult.iguales.map((eq, i) => (
+                    <div key={i} className="bg-white p-2.5 rounded-xl border border-slate-200">
+                      <div className="font-bold text-slate-900">{eq.nombre}</div>
+                      <div className="text-[11px] font-mono text-slate-600">{formatCOP(eq.valorInicial)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </div>

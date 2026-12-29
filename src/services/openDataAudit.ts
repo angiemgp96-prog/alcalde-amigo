@@ -197,7 +197,8 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
   let queryUrl = '';
   if (territory.scope === 'municipio') {
     const qTerm = normalizeForSoql(territory.municipio);
-    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(periodStartWhere)}&$order=fecha_de_firma DESC&$limit=5000`;
+    const nitFilter = qTerm === 'CAPARRAPI' ? ` AND nit_entidad = '899999710'` : '';
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(periodStartWhere + nitFilter)}&$order=fecha_de_firma DESC&$limit=5000`;
   } else if (territory.scope === 'departamento') {
     const qTerm = normalizeForSoql(territory.departamento);
     queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(periodStartWhere)}&$order=fecha_de_firma DESC&$limit=5000`;
