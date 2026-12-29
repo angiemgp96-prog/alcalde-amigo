@@ -374,10 +374,10 @@ export async function fetchPaaLast7Years(territory: TerritorySelection): Promise
   let whereClause = `anno >= '${minYear}'`;
   if (territory.scope === 'municipio') {
     const muniNorm = normalizeForSoql(territory.municipio);
-    whereClause += ` AND (upper(nombre_entidad) like '%${muniNorm}%' OR upper(ciudad_entidad) like '%${muniNorm}%')`;
+    whereClause += ` AND (upper(nombre_entidad) like '%${muniNorm}%' OR upper(municipio_paa) like '%${muniNorm}%')`;
   } else if (territory.scope === 'departamento') {
     const dptoNorm = normalizeForSoql(territory.departamento);
-    whereClause += ` AND upper(departamento_entidad) like '%${dptoNorm}%'`;
+    whereClause += ` AND upper(departamento_paa) like '%${dptoNorm}%'`;
   }
 
   try {
@@ -388,13 +388,13 @@ export async function fetchPaaLast7Years(territory: TerritorySelection): Promise
     if (!Array.isArray(rows)) throw new Error('Formato inesperado');
 
     const items: PaaItem[] = rows.map((r: any, idx: number) => ({
-      id: String(r.id_paa || r.codigo_unspsc || `PAA-${idx}`),
+      id: String(r.id_plan_anual_de_adquisiciones || r.identificador_unico || `PAA-${idx}`),
       anio: String(r.anno || 'N/D'),
       entidad: String(r.nombre_entidad || 'Entidad no especificada'),
-      descripcion: String(r.descripcion || r.nombre_del_proyecto || r.nombre_entidad || 'Plan Anual de Adquisiciones'),
-      valorTotal: parseNumeric(r.valor_total_estimado || r.valor_estimado || r.valor_total_del_paa),
-      modalidad: String(r.modalidad_de_seleccion || 'PAA SECOP II'),
-      fechaEstimada: String(r.fecha_estimada_de_inicio_de_proceso || r.fecha_de_publicacion || 'N/D').substring(0, 10),
+      descripcion: String(r.perspectiva_estrategica || r.mision_vision || `Plan Anual de Adquisiciones (${r.estado || 'Vigente'})`),
+      valorTotal: parseNumeric(r.valor_presupuesto_general || r.presupuesto_menor_cuantia),
+      modalidad: String(r.estado || 'PAA SECOP II'),
+      fechaEstimada: String(r.fecha_de_publicacion || r.fecha_de_creacion || 'N/D').substring(0, 10),
       fuenteUrl: 'https://www.datos.gov.co/d/b6m4-qgqv'
     }));
 

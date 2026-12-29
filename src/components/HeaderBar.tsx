@@ -203,9 +203,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <>
                   {/* ADENTRO: CENTRO DE MANDO & MGA */}
                   <button
-                    onClick={() => setActiveTab(isAdentro ? activeTab : 'radiografia')}
+                    onClick={() => setActiveTab('radiografia')}
                     className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer animate-fadeIn ${
-                      isAdentro
+                      ['radiografia', 'politicas', 'mga', 'speech', 'territorio', 'gira', 'veredas'].includes(activeTab)
                         ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-950/50 border border-cyan-400/40'
                         : 'bg-slate-900/80 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800'
                     }`}

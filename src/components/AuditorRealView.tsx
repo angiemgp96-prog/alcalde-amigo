@@ -280,12 +280,22 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
       </div>
 
       {/* Error de red si aplica */}
-      {auditResult?.error && (
-        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs text-amber-900 font-semibold flex items-center gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-          <div>
-            No se pudo completar la consulta en línea ({auditResult.error}). Verifica tu conexión o intenta nuevamente. No se muestran datos simulados.
+      {auditResult?.error && !isLoading && (
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs text-amber-900 font-semibold flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+            <div>
+              No se pudo completar la consulta en línea ({auditResult.error}). Verifica tu conexión o intenta nuevamente. No se muestran datos simulados.
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => handleTrainAndAudit(activeTerritory)}
+            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Reintentar consulta</span>
+          </button>
         </div>
       )}
 
