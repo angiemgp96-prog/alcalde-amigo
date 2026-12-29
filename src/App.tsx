@@ -10,6 +10,7 @@ import { LicitaProView } from './components/LicitaProView';
 import { AuditorRealView } from './components/AuditorRealView';
 import { ControlCiudadanoView } from './components/ControlCiudadanoView';
 import { TerritorySelection, TerritoryAuditResult } from './services/openDataAudit';
+import { speechEngine } from './services/speechEngine';
 import {
   getCitizenNeeds,
   fetchCitizenNeedsFromSupabase,
@@ -52,6 +53,11 @@ export function App() {
 
   const [municipioId, setMunicipioId] = useState<'guaduas' | 'caparrapi'>(getInitialMunicipio);
   const [activeTab, setActiveTab] = useState<ActiveTab>('chat');
+
+  // Silenciar voz del bot siempre que no esté abierto el chat
+  useEffect(() => {
+    speechEngine.setVoiceEnabled(activeTab === 'chat');
+  }, [activeTab]);
   const [needs, setNeeds] = useState<CitizenNeed[]>([]);
   const [leads, setLeads] = useState<CitizenLead[]>([]);
   const [proposals, setProposals] = useState<BaseProposal[]>(getBaseProposals());

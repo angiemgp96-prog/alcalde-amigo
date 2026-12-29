@@ -969,13 +969,48 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
       {/* PESTAÑA 4: CRUCE PAA (ENERO VS CIERRE: RELLENO VS TRASLADOS) */}
       {activeSection === 'cruce' && (
         <div className="bg-white rounded-3xl p-6 border border-indigo-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-lg font-black text-slate-900">
-              ⚖️ Comparador de PAA: Proyectos "Relleno" vs. Traslados Presupuestales
-            </h3>
-            <p className="text-xs text-slate-600 mt-1">
-              Sube o pega los datos del <strong>PAA Inicial (Enero / Res. 005)</strong> y del <strong>PAA Cierre (Res. 750)</strong> en formato CSV o copiado directo desde Excel (Nombre del proyecto + Valor).
-            </p>
+          <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-black text-slate-900">
+                ⚖️ Comparador de PAA: Proyectos "Relleno" vs. Traslados Presupuestales
+              </h3>
+              <p className="text-xs text-slate-600 mt-1">
+                Carga automáticamente el cruce desde <strong>SECOP II (Datos Abiertos)</strong> o sube/pega los archivos Excel de la Alcaldía (Enero Res. 005 vs. Cierre Res. 750).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const paaSource = paaData || (await fetchPaaLast7Years(activeTerritory));
+                if (!paaData) setPaaData(paaSource);
+                const contractsSource = auditResult || (await fetchTerritorySecopAudit(activeTerritory));
+                if (!auditResult) setAuditResult(contractsSource);
+
+                const paaLines = (paaSource.items || []).map(i => `${i.anio} - ${i.descripcion.slice(0, 90)}; ${i.valorTotal}`).join('\n');
+                const contractLines = (contractsSource.contratos || []).map(c => `${c.objeto.slice(0, 90)}; ${c.valorContrato}`).join('\n');
+
+                setCruceEneroText(paaLines);
+                setCruceCierreText(contractLines);
+
+                const relleno = (paaSource.items || []).map(i => ({
+                  nombre: `[PAA ${i.anio}] ${i.descripcion.slice(0, 80)}`,
+                  valorInicial: i.valorTotal,
+                  valorFinal: 0,
+                  diferencia: -i.valorTotal
+                }));
+                const traslados = (contractsSource.contratos || []).slice(0, 30).map(c => ({
+                  nombre: `[Contrato ${c.fechaFirma}] ${c.objeto.slice(0, 80)}`,
+                  valorInicial: 0,
+                  valorFinal: c.valorContrato,
+                  diferencia: c.valorContrato
+                }));
+                setCruceResult({ relleno, traslados, iguales: [] });
+              }}
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-2 shadow-sm cursor-pointer shrink-0"
+            >
+              <Zap className="w-4 h-4" />
+              <span>Cargar cruce automático desde SECOP II</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
