@@ -531,3 +531,182 @@ export async function fetchPublicTenders(territory: TerritorySelection): Promise
     return { tenders: [], error: err?.message || 'Error consultando Licitaciones Públicas en Datos Abiertos' };
   }
 }
+
+
+/**
+ * Consulta contratos y alertas por gravedad de un año específico en SECOP II (jbjy-vk9h.json)
+ */
+export async function fetchSecopAuditByYear(
+  territory: TerritorySelection,
+  year: string
+): Promise<TerritoryAuditResult> {
+  const fechaConsulta = new Date().toLocaleString('es-CO');
+  const baseUrl = 'https://www.datos.gov.co/resource/jbjy-vk9h.json';
+  const yearWhere = `fecha_de_firma >= '${year}-01-01T00:00:00' AND fecha_de_firma <= '${year}-12-31T23:59:59'`;
+
+  let queryUrl = '';
+  if (territory.scope === 'municipio') {
+    const qTerm = normalizeForSoql(territory.municipio);
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=80`;
+  } else if (territory.scope === 'departamento') {
+    const qTerm = normalizeForSoql(territory.departamento);
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=80`;
+  } else {
+    queryUrl = `${baseUrl}?$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=80`;
+  }
+
+  try {
+    const res = await fetchWithRetry(queryUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    if (!Array.isArray(rows)) throw new Error('Formato inesperado');
+
+    const contratos: SecopContract[] = rows.map((r: any, idx: number) => {
+      const valorContrato = parseNumeric(r.valor_del_contrato);
+      const valorPagadoRaw = r.valor_pagado !== undefined && r.valor_pagado !== null ? parseNumeric(r.valor_pagado) : null;
+      const valorPendienteRaw = r.valor_pendiente_de_pago !== undefined && r.valor_pendiente_de_pago !== null ? parseNumeric(r.valor_pendiente_de_pago) : null;
+      const objeto = String(r.objeto_del_contrato || r.descripcion_del_proceso || 'Sin objeto registrado');
+      const estado = String(r.estado_contrato || 'No especificado');
+      const urlRaw = r.urlproceso?.url || r.urlproceso || '';
+      const idContrato = String(r.id_contrato || r.referencia_del_contrato || `SECOP-${year}-${idx + 1}`);
+      const esAdicion =
+        objeto.toLowerCase().includes('adicion') ||
+        objeto.toLowerCase().includes('adición') ||
+        objeto.toLowerCase().includes('prorroga') ||
+        objeto.toLowerCase().includes('prórroga');
+
+      return {
+        idContrato,
+        entidad: String(r.nombre_entidad || 'Entidad no especificada'),
+        departamento: String(r.departamento || territory.departamento || ''),
+        ciudad: String(r.ciudad || territory.municipio || ''),
+        objeto,
+        estado,
+        modalidad: String(r.modalidad_de_contratacion || 'No especificada'),
+        valorContrato,
+        valorPagado: valorPagadoRaw,
+        valorPendiente: valorPendienteRaw,
+        fechaFirma: r.fecha_de_firma ? String(r.fecha_de_firma).substring(0, 10) : 'Sin fecha',
+        fechaFin: r.fecha_de_fin_del_contrato ? String(r.fecha_de_fin_del_contrato).substring(0, 10) : 'Sin fecha',
+        contratista: String(r.proveedor_adjudicado || 'No especificado'),
+        documentoContratista: String(r.documento_proveedor || ''),
+        urlProceso: typeof urlRaw === 'string' && urlRaw.startsWith('http')
+          ? urlRaw
+          : `https://www.datos.gov.co/d/jbjy-vk9h`,
+        esAdicionOReajuste: esAdicion
+      };
+    });
+
+    const totalContratadoCop = contratos.reduce((acc, c) => acc + c.valorContrato, 0);
+    const contratosConPago = contratos.filter(c => c.valorPagado !== null);
+    const totalPagadoCop = contratosConPago.length > 0
+      ? contratosConPago.reduce((acc, c) => acc + (c.valorPagado || 0), 0)
+      : null;
+    const porcentajeEjecucionFinanciera =
+      totalPagadoCop !== null && totalContratadoCop > 0
+        ? Math.min(100, Math.round((totalPagadoCop / totalContratadoCop) * 1000) / 10)
+        : null;
+
+    const todayMs = Date.now();
+    const todayIso = new Date(todayMs).toISOString().substring(0, 10);
+    const alertasScored: Array<{ score: number; alert: AuditAlert }> = [];
+
+    contratos.forEach(c => {
+      if (c.valorPagado !== null && c.valorContrato > 0 && c.valorPagado > c.valorContrato) {
+        alertasScored.push({
+          score: 100,
+          alert: {
+            id: `overpay-${c.idContrato}`,
+            severidad: 'alta',
+            titulo: '🚨 Alerta Grave: Pago superior al valor del contrato',
+            descripcion: `Pagado $${c.valorPagado.toLocaleString('es-CO')} COP sobre contrato de $${c.valorContrato.toLocaleString('es-CO')} COP (${c.contratista}).`,
+            contratoId: c.idContrato,
+            urlFuente: c.urlProceso
+          }
+        });
+      }
+      if (c.modalidad.toLowerCase().includes('directa') && c.valorContrato >= 50000000) {
+        alertasScored.push({
+          score: 90,
+          alert: {
+            id: `direct-${c.idContrato}`,
+            severidad: 'alta',
+            titulo: '🚨 Contratación Directa ("a dedo") de alto monto',
+            descripcion: `${c.entidad} asignó directamente $${c.valorContrato.toLocaleString('es-CO')} COP a ${c.contratista}.`,
+            contratoId: c.idContrato,
+            urlFuente: c.urlProceso
+          }
+        });
+      }
+      if (c.fechaFin !== 'Sin fecha' && c.fechaFin < todayIso && c.estado.toLowerCase().includes('ejecuci')) {
+        const endMs = Date.parse(c.fechaFin);
+        const daysLate = isNaN(endMs) ? 1 : Math.max(1, Math.floor((todayMs - endMs) / (1000 * 60 * 60 * 24)));
+        const isSevere = daysLate > 30;
+        const isMinor = daysLate <= 7;
+        alertasScored.push({
+          score: isSevere ? 85 + Math.min(10, daysLate / 30) : isMinor ? 10 + daysLate : 50 + daysLate,
+          alert: {
+            id: `venc-${c.idContrato}`,
+            severidad: isSevere ? 'alta' : isMinor ? 'info' : 'media',
+            titulo: isSevere
+              ? `🚨 Contrato vencido hace ${daysLate} días sin cerrar`
+              : isMinor
+              ? `Desfase menor (${daysLate} días) aún en "Ejecución"`
+              : `Contrato vencido hace ${daysLate} días aún en "Ejecución"`,
+            descripcion: `Fecha fin: ${c.fechaFin} (${daysLate} días vencido), sigue en ejecución (${c.contratista}).`,
+            contratoId: c.idContrato,
+            urlFuente: c.urlProceso
+          }
+        });
+      }
+      if (c.esAdicionOReajuste) {
+        alertasScored.push({
+          score: 60,
+          alert: {
+            id: `add-${c.idContrato}`,
+            severidad: 'media',
+            titulo: 'Contrato con Adición o Prórroga detectada',
+            descripcion: `${c.entidad} registró adición/prórroga por $${c.valorContrato.toLocaleString('es-CO')} COP.`,
+            contratoId: c.idContrato,
+            urlFuente: c.urlProceso
+          }
+        });
+      }
+    });
+
+    const alertas = alertasScored.sort((a, b) => b.score - a.score).map(x => x.alert);
+
+    return {
+      territory,
+      fechaConsulta,
+      fuenteOficial: `Datos Abiertos Colombia - SECOP II Año ${year} (datos.gov.co/d/jbjy-vk9h)`,
+      totalContratos: contratos.length,
+      totalContratadoCop,
+      totalPagadoCop,
+      porcentajeEjecucionFinanciera,
+      contratosActivos: contratos.filter(c => c.estado.toLowerCase().includes('ejecuci')).length,
+      contratosTerminados: contratos.filter(c => c.estado.toLowerCase().includes('terminado') || c.estado.toLowerCase().includes('liquidado')).length,
+      contratosConAlerta: alertas.length,
+      topContratistas: [],
+      alertas,
+      contratos
+    };
+  } catch (err: any) {
+    return {
+      territory,
+      fechaConsulta,
+      fuenteOficial: `Datos Abiertos Colombia - SECOP II Año ${year}`,
+      totalContratos: 0,
+      totalContratadoCop: 0,
+      totalPagadoCop: null,
+      porcentajeEjecucionFinanciera: null,
+      contratosActivos: 0,
+      contratosTerminados: 0,
+      contratosConAlerta: 0,
+      topContratistas: [],
+      alertas: [],
+      contratos: [],
+      error: err?.message || `No se pudo consultar el año ${year}`
+    };
+  }
+}

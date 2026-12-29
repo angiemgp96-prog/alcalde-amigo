@@ -10,7 +10,8 @@ import {
   fetchColombiaDivipola,
   fetchTerritorySecopAudit,
   fetchPaaLast7Years,
-  fetchPublicTenders
+  fetchPublicTenders,
+  fetchSecopAuditByYear
 } from '../services/openDataAudit';
 import { formatCOP } from '../utils/formatters';
 import {
@@ -36,6 +37,9 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
   const [loadingPaa, setLoadingPaa] = useState(false);
   const [tendersData, setTendersData] = useState<{ tenders: PublicTenderItem[]; error?: string } | null>(null);
   const [loadingTenders, setLoadingTenders] = useState(false);
+  const [selectedPaaYear, setSelectedPaaYear] = useState<string | null>(null);
+  const [paaYearAudit, setPaaYearAudit] = useState<TerritoryAuditResult | null>(null);
+  const [loadingPaaYear, setLoadingPaaYear] = useState(false);
   const [municipiosList, setMunicipiosList] = useState<DivipolaMunicipio[]>(FEATURED_MUNICIPIOS);
   const [scope, setScope] = useState<'municipio' | 'departamento' | 'nacional'>(activeTerritory.scope);
   const [selectedDepto, setSelectedDepto] = useState<string>(activeTerritory.departamento || 'Cundinamarca');
@@ -103,6 +107,14 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
       setPaaData(res);
       setLoadingPaa(false);
     }
+  };
+
+  const handleSelectPaaYear = async (year: string) => {
+    setSelectedPaaYear(year);
+    setLoadingPaaYear(true);
+    const res = await fetchSecopAuditByYear(activeTerritory, year);
+    setPaaYearAudit(res);
+    setLoadingPaaYear(false);
   };
 
   const handleOpenTenders = async () => {
@@ -543,11 +555,11 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                 📅 Plan Anual de Adquisiciones (Últimos 7 Años)
               </h3>
               <p className="text-xs text-slate-500">
-                Fuente oficial gratuita: Datos Abiertos Colombia - SECOP II PAA (datos.gov.co/d/7c9s-4g2b)
+                Fuente oficial gratuita: Datos Abiertos Colombia - SECOP II PAA (datos.gov.co/d/b6m4-qgqv). Haz clic en cualquier año para profundizar.
               </p>
             </div>
             <a
-              href="https://www.datos.gov.co/d/7c9s-4g2b"
+              href="https://www.datos.gov.co/d/b6m4-qgqv"
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200"
@@ -586,15 +598,104 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             <>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
                 {paaData.resumenPorAnio.map(y => (
-                  <div key={y.anio} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                    <div className="text-sm font-black text-slate-900">{y.anio}</div>
-                    <div className="text-[11px] font-bold text-emerald-700 font-mono mt-0.5">
+                  <button
+                    key={y.anio}
+                    type="button"
+                    onClick={() => handleSelectPaaYear(y.anio)}
+                    className={`p-3 rounded-2xl border text-center transition-all cursor-pointer ${
+                      selectedPaaYear === y.anio
+                        ? 'bg-emerald-600 text-white border-emerald-700 shadow-md ring-2 ring-emerald-400/50'
+                        : 'bg-slate-50 hover:bg-emerald-50 border-slate-200 hover:border-emerald-300'
+                    }`}
+                  >
+                    <div className={`text-sm font-black ${selectedPaaYear === y.anio ? 'text-white' : 'text-slate-900'}`}>{y.anio}</div>
+                    <div className={`text-[11px] font-bold font-mono mt-0.5 ${selectedPaaYear === y.anio ? 'text-emerald-100' : 'text-emerald-700'}`}>
                       {formatCOP(y.totalPlaneadoCop)}
                     </div>
-                    <div className="text-[10px] text-slate-500">{y.cantidad} ítems</div>
-                  </div>
+                    <div className={`text-[10px] ${selectedPaaYear === y.anio ? 'text-emerald-200' : 'text-slate-500'}`}>
+                      {y.cantidad} ítems • Clic para auditar
+                    </div>
+                  </button>
                 ))}
               </div>
+
+              {/* Profundización del año seleccionado */}
+              {selectedPaaYear && (
+                <div className="bg-slate-50 rounded-2xl p-5 border border-emerald-200 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                    <h4 className="text-sm font-black text-slate-900">
+                      🔎 Profundización Año {selectedPaaYear}: Planeado vs. Contratado & Alertas por Gravedad
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPaaYear(null)}
+                      className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      ✕ Cerrar año
+                    </button>
+                  </div>
+
+                  {loadingPaaYear ? (
+                    <div className="p-6 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+                      <RefreshCw className="w-4 h-4 text-emerald-600 animate-spin" />
+                      <span>Cargando contratos y alertas reales del año {selectedPaaYear}...</span>
+                    </div>
+                  ) : paaYearAudit?.error ? (
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">
+                      No se pudo consultar el año {selectedPaaYear} ({paaYearAudit.error}).
+                    </div>
+                  ) : paaYearAudit && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <div className="bg-white p-3.5 rounded-xl border border-slate-200">
+                          <span className="text-[10px] font-bold text-slate-500 uppercase">Contratado SECOP II ({selectedPaaYear})</span>
+                          <div className="text-lg font-black text-emerald-700 font-mono">{formatCOP(paaYearAudit.totalContratadoCop)}</div>
+                          <span className="text-[11px] text-slate-500">{paaYearAudit.totalContratos} contratos</span>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-xl border border-slate-200">
+                          <span className="text-[10px] font-bold text-slate-500 uppercase">Pagado Reportado ({selectedPaaYear})</span>
+                          <div className="text-lg font-black text-teal-700 font-mono">
+                            {paaYearAudit.totalPagadoCop !== null ? formatCOP(paaYearAudit.totalPagadoCop) : 'No reportado'}
+                          </div>
+                          <span className="text-[11px] text-slate-500">
+                            {paaYearAudit.porcentajeEjecucionFinanciera !== null ? `${paaYearAudit.porcentajeEjecucionFinanciera}% ejecutado` : 'Sin dato de pago'}
+                          </span>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-xl border border-slate-200">
+                          <span className="text-[10px] font-bold text-slate-500 uppercase">Alertas en {selectedPaaYear}</span>
+                          <div className={`text-lg font-black font-mono ${paaYearAudit.alertas.length > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                            {paaYearAudit.alertas.length}
+                          </div>
+                          <span className="text-[11px] text-slate-500">Ordenadas por gravedad</span>
+                        </div>
+                      </div>
+
+                      {paaYearAudit.alertas.length > 0 && (
+                        <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                          {paaYearAudit.alertas.map(al => (
+                            <div
+                              key={al.id}
+                              className={`p-3 rounded-xl border text-xs ${
+                                al.severidad === 'alta' ? 'bg-red-50 border-red-200 text-red-950' : 'bg-amber-50 border-amber-200 text-amber-950'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-black">{al.titulo}</span>
+                                {al.urlFuente && (
+                                  <a href={al.urlFuente} target="_blank" rel="noreferrer" className="text-[11px] font-bold underline">
+                                    Verificar
+                                  </a>
+                                )}
+                              </div>
+                              <p className="text-slate-700 mt-0.5">{al.descripcion}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="overflow-x-auto rounded-2xl border border-slate-200">
                 <table className="w-full text-left text-xs">
