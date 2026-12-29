@@ -1198,7 +1198,7 @@ export const CentroMandoView: React.FC<CentroMandoViewProps> = ({
               icon: '🗺️',
               activeColor: 'from-teal-600 via-emerald-600 to-cyan-700 border-teal-400/50 shadow-teal-950/50'
             }
-          ].map(tab => {
+          ].filter(tab => tab.id !== 'auditoria').map(tab => {
             const isActive = activeTab === tab.id || (tab.id === 'territorio' && (activeTab === 'gira' || activeTab === 'veredas'));
             return (
               <button

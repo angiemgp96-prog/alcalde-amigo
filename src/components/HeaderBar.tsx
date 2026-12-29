@@ -170,23 +170,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 )}
               </button>
 
-              {/* BOTÓN PROTAGONISTA APARTE A LA DERECHA: AUDITORÍA EN VIVO */}
-              <button
-                onClick={() => setActiveTab('auditoria')}
-                className={`ml-2 flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-black transition-all cursor-pointer shrink-0 ${
-                  activeTab === 'auditoria'
-                    ? 'bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-slate-950 shadow-xl shadow-emerald-500/40 border-2 border-white ring-2 ring-emerald-400'
-                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 border border-emerald-300/60 shadow-lg shadow-emerald-900/40'
-                }`}
-                title="Auditoría en vivo desde SECOP II / Datos Abiertos"
-              >
-                <span>🔎</span>
-                <span>Auditoría</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-950 text-emerald-300">
-                  EN VIVO
-                </span>
-              </button>
-
               {/* VEEDURÍA & PETICIÓN */}
               <button
                 onClick={() => setActiveTab('control')}
@@ -236,6 +219,25 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 </>
               )}
 
+            </div>
+
+            {/* BOTÓN PROTAGONISTA APARTE EN EL EXTREMO DERECHO */}
+            <div className="hidden lg:flex items-center pl-4 ml-2 border-l border-slate-800 shrink-0">
+              <button
+                onClick={() => setActiveTab('auditoria')}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-black transition-all cursor-pointer ${
+                  activeTab === 'auditoria'
+                    ? 'bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-slate-950 shadow-xl shadow-emerald-500/40 border-2 border-white ring-2 ring-emerald-400'
+                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 border border-emerald-300/60 shadow-lg shadow-emerald-900/40'
+                }`}
+                title="Auditoría en vivo desde SECOP II / Datos Abiertos"
+              >
+                <span>🔎</span>
+                <span>Auditoría</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-950 text-emerald-300">
+                  EN VIVO
+                </span>
+              </button>
             </div>
 
           </div>
