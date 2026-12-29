@@ -261,49 +261,103 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
       .sort((a, b) => b.montoTotal - a.montoTotal)
       .slice(0, 5);
 
-    // Detector determinista de alertas ("qué está raro o embolatado")
-    const alertas: AuditAlert[] = [];
-    const todayIso = new Date().toISOString().substring(0, 10);
+    // Detector determinista de alertas ("qué está raro o embolatado") ordenado de mayor a menor gravedad
+    const alertasScored: Array<{ score: number; alert: AuditAlert }> = [];
+    const todayMs = Date.now();
+    const todayIso = new Date(todayMs).toISOString().substring(0, 10);
 
     contratos.forEach(c => {
-      if (c.esAdicionOReajuste) {
-        alertas.push({
-          id: `add-${c.idContrato}`,
-          severidad: 'media',
-          titulo: 'Contrato con Adición o Prórroga detectada',
-          descripcion: `${c.entidad} registró adición/prórroga en "${c.objeto.substring(0, 90)}..." por $${c.valorContrato.toLocaleString('es-CO')} COP.`,
-          contratoId: c.idContrato,
-          urlFuente: c.urlProceso
+      // 1. GRAVE: Sobrepago detectado (pagado > contratado)
+      if (c.valorPagado !== null && c.valorContrato > 0 && c.valorPagado > c.valorContrato) {
+        alertasScored.push({
+          score: 100,
+          alert: {
+            id: `overpay-${c.idContrato}`,
+            severidad: 'alta',
+            titulo: '🚨 Alerta Grave: Pago superior al valor del contrato',
+            descripcion: `Se reporta pagado $${c.valorPagado.toLocaleString('es-CO')} COP sobre un contrato de $${c.valorContrato.toLocaleString('es-CO')} COP (${c.contratista}).`,
+            contratoId: c.idContrato,
+            urlFuente: c.urlProceso
+          }
         });
       }
 
+      // 2. GRAVE: Contratación Directa ("a dedo") de alto valor (>= $50M)
+      if (c.modalidad.toLowerCase().includes('directa') && c.valorContrato >= 50000000) {
+        alertasScored.push({
+          score: 90,
+          alert: {
+            id: `direct-${c.idContrato}`,
+            severidad: 'alta',
+            titulo: '🚨 Contratación Directa ("a dedo") de alto monto',
+            descripcion: `${c.entidad} asignó directamente $${c.valorContrato.toLocaleString('es-CO')} COP a ${c.contratista} sin licitación abierta.`,
+            contratoId: c.idContrato,
+            urlFuente: c.urlProceso
+          }
+        });
+      }
+
+      // 3. Vencido en ejecución: se ordena según días de retraso (más días = más arriba; pocos días = de último)
       if (
         c.fechaFin !== 'Sin fecha' &&
         c.fechaFin < todayIso &&
         c.estado.toLowerCase().includes('ejecuci')
       ) {
-        alertas.push({
-          id: `venc-${c.idContrato}`,
-          severidad: 'alta',
-          titulo: 'Contrato vencido aún en estado "En Ejecución"',
-          descripcion: `Fecha fin reportada: ${c.fechaFin}, pero sigue figurando en ejecución (${c.contratista}).`,
-          contratoId: c.idContrato,
-          urlFuente: c.urlProceso
+        const endMs = Date.parse(c.fechaFin);
+        const daysLate = isNaN(endMs) ? 1 : Math.max(1, Math.floor((todayMs - endMs) / (1000 * 60 * 60 * 24)));
+        const isSevere = daysLate > 30;
+        const isMinor = daysLate <= 7;
+        alertasScored.push({
+          score: isSevere ? 85 + Math.min(10, daysLate / 30) : isMinor ? 10 + daysLate : 50 + daysLate,
+          alert: {
+            id: `venc-${c.idContrato}`,
+            severidad: isSevere ? 'alta' : isMinor ? 'info' : 'media',
+            titulo: isSevere
+              ? `🚨 Contrato vencido hace ${daysLate} días sin cerrar`
+              : isMinor
+              ? `Desfase menor (${daysLate} días) aún en "Ejecución"`
+              : `Contrato vencido hace ${daysLate} días aún en "Ejecución"`,
+            descripcion: `Fecha fin reportada: ${c.fechaFin} (${daysLate} días vencido), pero sigue figurando en ejecución (${c.contratista}).`,
+            contratoId: c.idContrato,
+            urlFuente: c.urlProceso
+          }
+        });
+      }
+
+      // 4. MEDIA: Adición o prórroga
+      if (c.esAdicionOReajuste) {
+        alertasScored.push({
+          score: 60,
+          alert: {
+            id: `add-${c.idContrato}`,
+            severidad: 'media',
+            titulo: 'Contrato con Adición o Prórroga detectada',
+            descripcion: `${c.entidad} registró adición/prórroga en "${c.objeto.substring(0, 90)}..." por $${c.valorContrato.toLocaleString('es-CO')} COP.`,
+            contratoId: c.idContrato,
+            urlFuente: c.urlProceso
+          }
         });
       }
     });
 
     topContratistas.forEach(tc => {
       if (tc.contratos >= 3 && tc.nombre !== 'No especificado') {
-        alertas.push({
-          id: `conc-${tc.nombre}`,
-          severidad: 'media',
-          titulo: `Concentración de contratación (${tc.contratos} contratos)`,
-          descripcion: `El contratista "${tc.nombre}" acumula ${tc.contratos} contratos en esta muestra por $${tc.montoTotal.toLocaleString('es-CO')} COP.`,
-          urlFuente: 'https://www.datos.gov.co/d/jbjy-vk9h'
+        alertasScored.push({
+          score: 75 + tc.contratos,
+          alert: {
+            id: `conc-${tc.nombre}`,
+            severidad: 'alta',
+            titulo: `Concentración de contratación (${tc.contratos} contratos)`,
+            descripcion: `El contratista "${tc.nombre}" acumula ${tc.contratos} contratos en esta muestra por $${tc.montoTotal.toLocaleString('es-CO')} COP.`,
+            urlFuente: 'https://www.datos.gov.co/d/jbjy-vk9h'
+          }
         });
       }
     });
+
+    const alertas = alertasScored
+      .sort((a, b) => b.score - a.score)
+      .map(x => x.alert);
 
     return {
       territory,

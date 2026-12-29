@@ -261,35 +261,47 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSection('contratos')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+            title="Contratos ya firmados, pagos ejecutados y alertas"
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex flex-col items-start ${
               activeSection === 'contratos'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            📄 Contratos (SECOP II)
+            <span>📄 Contratos (SECOP II)</span>
+            <span className={`text-[10px] font-medium ${activeSection === 'contratos' ? 'text-emerald-100' : 'text-slate-500'}`}>
+              Plata firmada y pagada
+            </span>
           </button>
           <button
             type="button"
             onClick={handleOpenPaa}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+            title="Lo que la entidad planeó comprar cada año"
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex flex-col items-start ${
               activeSection === 'paa'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            📅 Plan Anual de Adquisiciones (7 años)
+            <span>📅 Plan Anual de Adquisiciones (7 años)</span>
+            <span className={`text-[10px] font-medium ${activeSection === 'paa' ? 'text-emerald-100' : 'text-slate-500'}`}>
+              Lo planeado por año
+            </span>
           </button>
           <button
             type="button"
             onClick={handleOpenTenders}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+            title="Concursos públicos previos donde compiten empresas"
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex flex-col items-start ${
               activeSection === 'licitaciones'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            🏛️ Licitaciones Públicas
+            <span>🏛️ Licitaciones Públicas</span>
+            <span className={`text-[10px] font-medium ${activeSection === 'licitaciones' ? 'text-emerald-100' : 'text-slate-500'}`}>
+              Concursos abiertos previos
+            </span>
           </button>
         </div>
       </div>
