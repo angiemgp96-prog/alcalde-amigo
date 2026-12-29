@@ -168,6 +168,34 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 )}
               </button>
 
+              {/* AUDITORÍA REAL (DATOS ABIERTOS COLOMBIA) */}
+              <button
+                onClick={() => setActiveTab('auditoria')}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  activeTab === 'auditoria'
+                    ? 'bg-gradient-to-r from-cyan-600 to-teal-600 text-white shadow-lg border border-cyan-400/50'
+                    : 'bg-slate-900/80 text-cyan-300 hover:text-white hover:bg-slate-800 border border-slate-800'
+                }`}
+                title="Auditoría Real en vivo desde SECOP II / Datos Abiertos"
+              >
+                <span>🔎</span>
+                <span>Auditoría Real</span>
+              </button>
+
+              {/* CONTROL CIUDADANO */}
+              <button
+                onClick={() => setActiveTab('control')}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  activeTab === 'control'
+                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg border border-indigo-400/50'
+                    : 'bg-slate-900/80 text-indigo-300 hover:text-white hover:bg-slate-800 border border-slate-800'
+                }`}
+                title="Entidades de vigilancia y Derecho de Petición"
+              >
+                <span>⚖️</span>
+                <span>Control</span>
+              </button>
+
               {/* MÓDULOS DE ADMINISTRADOR (SOLO SI SE ESCRIBE 0777 O VÍA MODAL) */}
               {isSecretAdminUnlocked && (
                 <>

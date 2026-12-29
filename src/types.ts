@@ -6,6 +6,7 @@ export type ActiveTab =
   | 'radiografia' 
   | 'veredas' 
   | 'auditoria' 
+  | 'control' 
   | 'politicas' 
   | 'mga' 
   | 'speech' 

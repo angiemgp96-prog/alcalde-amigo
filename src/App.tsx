@@ -7,6 +7,9 @@ import { GreenApiCrmView } from './components/GreenApiCrmView';
 import { CopilotoAlcaldiaView } from './components/CopilotoAlcaldiaView';
 import { CentroMandoView } from './components/CentroMandoView';
 import { LicitaProView } from './components/LicitaProView';
+import { AuditorRealView } from './components/AuditorRealView';
+import { ControlCiudadanoView } from './components/ControlCiudadanoView';
+import { TerritorySelection, TerritoryAuditResult } from './services/openDataAudit';
 import {
   getCitizenNeeds,
   fetchCitizenNeedsFromSupabase,
@@ -41,6 +44,13 @@ export function App() {
   const [messages, setMessages] = useState<GreenApiMessage[]>([]);
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig>(getSavedSupabaseConfig());
   const [selectedProposal, setSelectedProposal] = useState<BaseProposal | null>(null);
+  const [activeTerritory, setActiveTerritory] = useState<TerritorySelection>({
+    scope: 'municipio',
+    departamento: 'Cundinamarca',
+    municipio: 'Guaduas',
+    codigoDane: '25320'
+  });
+  const [cachedAudit, setCachedAudit] = useState<TerritoryAuditResult | null>(null);
 
   // MODO SECRETO ADMINISTRADOR ("0777")
   const [isSecretAdminUnlocked, setIsSecretAdminUnlocked] = useState<boolean>(false);
@@ -165,11 +175,29 @@ export function App() {
       {/* Main Content Area */}
       <main className={`flex-1 w-full mx-auto ${activeTab === 'chat' ? 'overflow-hidden' : 'pb-12'}`}>
         {/* MÓDULOS DE INTELIGENCIA TERRITORIAL, SECOP II, MGA Y ELECCIONES */}
-        {['radiografia', 'auditoria', 'politicas', 'mga', 'speech', 'territorio', 'gira', 'veredas'].includes(activeTab) && (
+        {['radiografia', 'politicas', 'mga', 'speech', 'territorio', 'gira', 'veredas'].includes(activeTab) && (
           <CentroMandoView
             municipioId={municipioId}
             currentTab={activeTab}
             onTabChange={(tab) => setActiveTab(tab as ActiveTab)}
+          />
+        )}
+
+        {activeTab === 'auditoria' && (
+          <AuditorRealView
+            activeTerritory={activeTerritory}
+            cachedAudit={cachedAudit}
+            onChangeTerritory={(t, audit) => {
+              setActiveTerritory(t);
+              setCachedAudit(audit);
+            }}
+          />
+        )}
+
+        {activeTab === 'control' && (
+          <ControlCiudadanoView
+            activeTerritory={activeTerritory}
+            cachedAudit={cachedAudit}
           />
         )}
 

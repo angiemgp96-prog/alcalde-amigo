@@ -1,0 +1,411 @@
+import React, { useState, useEffect } from 'react';
+import {
+  TerritorySelection,
+  DivipolaMunicipio,
+  TerritoryAuditResult,
+  FEATURED_MUNICIPIOS,
+  fetchColombiaDivipola,
+  fetchTerritorySecopAudit
+} from '../services/openDataAudit';
+import { formatCOP } from '../utils/formatters';
+import {
+  Search, ShieldAlert, ExternalLink, RefreshCw, Zap, CheckCircle2,
+  AlertTriangle, Building2, Globe, MapPin, FileText, Info
+} from 'lucide-react';
+
+interface AuditorRealViewProps {
+  activeTerritory: TerritorySelection;
+  onChangeTerritory: (territory: TerritorySelection, auditData: TerritoryAuditResult | null) => void;
+  cachedAudit: TerritoryAuditResult | null;
+}
+
+export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
+  activeTerritory,
+  onChangeTerritory,
+  cachedAudit
+}) => {
+  const [municipiosList, setMunicipiosList] = useState<DivipolaMunicipio[]>(FEATURED_MUNICIPIOS);
+  const [scope, setScope] = useState<'municipio' | 'departamento' | 'nacional'>(activeTerritory.scope);
+  const [selectedDepto, setSelectedDepto] = useState<string>(activeTerritory.departamento || 'Cundinamarca');
+  const [selectedMuni, setSelectedMuni] = useState<string>(activeTerritory.municipio || 'Guaduas');
+
+  const [auditResult, setAuditResult] = useState<TerritoryAuditResult | null>(cachedAudit);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [searchFilter, setSearchFilter] = useState<string>('');
+
+  useEffect(() => {
+    fetchColombiaDivipola().then(list => {
+      if (list && list.length > 0) setMunicipiosList(list);
+    });
+  }, []);
+
+  // Cargar auditoría inicial si aún no existe en caché
+  useEffect(() => {
+    if (!auditResult) {
+      handleTrainAndAudit(activeTerritory);
+    }
+  }, []);
+
+  const departamentos = Array.from(new Set(municipiosList.map(m => m.departamento))).sort();
+  const municipiosDelDepto = municipiosList
+    .filter(m => m.departamento === selectedDepto)
+    .map(m => m.municipio)
+    .sort();
+
+  const handleTrainAndAudit = async (overrideTerritory?: TerritorySelection) => {
+    const target: TerritorySelection = overrideTerritory || {
+      scope,
+      departamento: scope === 'nacional' ? 'Colombia' : selectedDepto,
+      municipio: scope === 'municipio' ? selectedMuni : scope === 'departamento' ? selectedDepto : 'Colombia'
+    };
+
+    setIsLoading(true);
+    const result = await fetchTerritorySecopAudit(target);
+    setAuditResult(result);
+    onChangeTerritory(target, result);
+    setIsLoading(false);
+  };
+
+  const handleQuickSelect = (depto: string, muni: string) => {
+    setScope('municipio');
+    setSelectedDepto(depto);
+    setSelectedMuni(muni);
+    handleTrainAndAudit({ scope: 'municipio', departamento: depto, municipio: muni });
+  };
+
+  const filteredContracts = (auditResult?.contratos || []).filter(c => {
+    if (!searchFilter.trim()) return true;
+    const q = searchFilter.toLowerCase();
+    return (
+      c.objeto.toLowerCase().includes(q) ||
+      c.contratista.toLowerCase().includes(q) ||
+      c.entidad.toLowerCase().includes(q) ||
+      c.idContrato.toLowerCase().includes(q)
+    );
+  });
+
+  const territoryLabel =
+    activeTerritory.scope === 'nacional'
+      ? 'Colombia (Nivel Nacional)'
+      : activeTerritory.scope === 'departamento'
+      ? `Departamento de ${activeTerritory.departamento}`
+      : `${activeTerritory.municipio}, ${activeTerritory.departamento}`;
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-6 space-y-6 animate-fadeIn">
+      {/* Banner Principal + Selector Dinámico */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-extrabold mb-2">
+              <Globe className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Auditoría Pública en Tiempo Real • Datos Abiertos Colombia</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+              Auditoría Real: <span className="text-emerald-700">{territoryLabel}</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-3xl">
+              Consulta directa a contratos públicos reales (SECOP II / <code className="bg-slate-100 px-1 rounded">datos.gov.co</code>).
+              Cero cifras inventadas: cada peso y alerta tiene enlace directo a la fuente oficial.
+            </p>
+          </div>
+
+          {/* Accesos rápidos iniciales */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold text-slate-500 mr-1">Inicio rápido:</span>
+            <button
+              type="button"
+              onClick={() => handleQuickSelect('Cundinamarca', 'Guaduas')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                activeTerritory.scope === 'municipio' && activeTerritory.municipio === 'Guaduas'
+                  ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
+              }`}
+            >
+              📍 Guaduas
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickSelect('Cundinamarca', 'Caparrapí')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                activeTerritory.scope === 'municipio' && activeTerritory.municipio === 'Caparrapí'
+                  ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
+              }`}
+            >
+              📍 Caparrapí
+            </button>
+          </div>
+        </div>
+
+        {/* Selector de todo Colombia + Botón Entrenar */}
+        <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">Alcance de Auditoría</label>
+            <select
+              value={scope}
+              onChange={(e) => setScope(e.target.value as any)}
+              className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+            >
+              <option value="municipio">Municipio específico</option>
+              <option value="departamento">Departamento completo</option>
+              <option value="nacional">Nivel Nacional (Colombia)</option>
+            </select>
+          </div>
+
+          {scope !== 'nacional' && (
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Departamento</label>
+              <select
+                value={selectedDepto}
+                onChange={(e) => {
+                  const newDepto = e.target.value;
+                  setSelectedDepto(newDepto);
+                  const firstMuni = municipiosList.find(m => m.departamento === newDepto)?.municipio || '';
+                  if (firstMuni) setSelectedMuni(firstMuni);
+                }}
+                className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+              >
+                {departamentos.map(d => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {scope === 'municipio' && (
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Municipio ({municipiosDelDepto.length})</label>
+              <select
+                value={selectedMuni}
+                onChange={(e) => setSelectedMuni(e.target.value)}
+                className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+              >
+                {municipiosDelDepto.map(m => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleTrainAndAudit()}
+            disabled={isLoading}
+            className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-60"
+          >
+            {isLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
+            <span>{isLoading ? 'Consultando Datos Oficiales...' : 'Entrenar / Activar Territorio'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Error de red si aplica */}
+      {auditResult?.error && (
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs text-amber-900 font-semibold flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+          <div>
+            No se pudo completar la consulta en línea ({auditResult.error}). Verifica tu conexión o intenta nuevamente. No se muestran datos simulados.
+          </div>
+        </div>
+      )}
+
+      {/* Métricas Exactas Verificables */}
+      {auditResult && !auditResult.error && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
+              <span className="text-[11px] font-bold text-slate-500 uppercase">Contratos Encontrados (Muestra)</span>
+              <div className="text-2xl font-black text-slate-900 mt-1 font-mono">{auditResult.totalContratos}</div>
+              <span className="text-[11px] text-emerald-700 font-semibold">
+                {auditResult.contratosActivos} en ejecución • {auditResult.contratosTerminados} terminados
+              </span>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
+              <span className="text-[11px] font-bold text-slate-500 uppercase">Monto Total Contratado</span>
+              <div className="text-xl font-black text-emerald-700 mt-1 font-mono">
+                {auditResult.totalContratos > 0 ? formatCOP(auditResult.totalContratadoCop) : 'Sin registros'}
+              </div>
+              <span className="text-[11px] text-slate-500">Suma exacta SECOP II</span>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
+              <span className="text-[11px] font-bold text-slate-500 uppercase">Avance Financiero Pagado</span>
+              <div className="text-2xl font-black text-teal-700 mt-1 font-mono">
+                {auditResult.porcentajeEjecucionFinanciera !== null
+                  ? `${auditResult.porcentajeEjecucionFinanciera}%`
+                  : 'No reportado'}
+              </div>
+              <span className="text-[11px] text-slate-500">
+                {auditResult.totalPagadoCop !== null
+                  ? `Pagado: ${formatCOP(auditResult.totalPagadoCop)}`
+                  : 'Dato de pagos no disponible en fuente oficial'}
+              </span>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
+              <span className="text-[11px] font-bold text-slate-500 uppercase">Alertas Detectadas</span>
+              <div className={`text-2xl font-black mt-1 font-mono ${auditResult.contratosConAlerta > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                {auditResult.contratosConAlerta}
+              </div>
+              <span className="text-[11px] text-slate-500">Adiciones, vencidos o concentración</span>
+            </div>
+          </div>
+
+          {/* Qué está raro / embolatado */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <ShieldAlert className="w-5 h-5 text-amber-600" />
+                  <span>Puntos Débiles y Alertas Automáticas</span>
+                </h3>
+                <span className="text-[11px] font-mono text-slate-500">Actualizado: {auditResult.fechaConsulta}</span>
+              </div>
+
+              {auditResult.alertas.length === 0 ? (
+                <div className="p-6 bg-slate-50 rounded-2xl text-center text-xs text-slate-600">
+                  No se detectaron alertas automáticas (adiciones, prórrogas o contratos vencidos en ejecución) en esta muestra de SECOP II.
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+                  {auditResult.alertas.map(alerta => (
+                    <div
+                      key={alerta.id}
+                      className={`p-4 rounded-2xl border text-xs space-y-1.5 ${
+                        alerta.severidad === 'alta'
+                          ? 'bg-red-50/70 border-red-200 text-red-950'
+                          : 'bg-amber-50/70 border-amber-200 text-amber-950'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black">{alerta.titulo}</span>
+                        {alerta.urlFuente && (
+                          <a
+                            href={alerta.urlFuente}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-bold underline hover:opacity-80 shrink-0"
+                          >
+                            <span>Verificar</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                      <p className="text-slate-700 leading-relaxed">{alerta.descripcion}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Top Contratistas */}
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-4">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+                <Building2 className="w-5 h-5 text-emerald-600" />
+                <span>Principales Contratistas</span>
+              </h3>
+
+              {auditResult.topContratistas.length === 0 ? (
+                <p className="text-xs text-slate-500">Sin contratistas registrados en esta muestra.</p>
+              ) : (
+                <div className="space-y-3">
+                  {auditResult.topContratistas.map((tc, i) => (
+                    <div key={i} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                      <div className="font-bold text-slate-900 truncate" title={tc.nombre}>{tc.nombre}</div>
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-600">{tc.contratos} contrato(s)</span>
+                        <span className="font-mono font-black text-emerald-700">{formatCOP(tc.montoTotal)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Tabla de Contratos Verificables */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <FileText className="w-5 h-5 text-emerald-600" />
+                <span>Contratos Oficiales Verificables ({filteredContracts.length})</span>
+              </h3>
+
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={searchFilter}
+                  onChange={(e) => setSearchFilter(e.target.value)}
+                  placeholder="Buscar objeto, contratista o ID..."
+                  className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+
+            {filteredContracts.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl">
+                No se encontraron contratos en SECOP II para este filtro. Algunos municipios pequeños reportan parte de su contratación en SECOP I o en su portal de transparencia local.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px] border-b border-slate-200">
+                    <tr>
+                      <th className="p-3">Fecha / Estado</th>
+                      <th className="p-3">Entidad & Objeto</th>
+                      <th className="p-3">Contratista</th>
+                      <th className="p-3 text-right">Valor Contrato</th>
+                      <th className="p-3 text-center">Fuente</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredContracts.slice(0, 30).map((c) => (
+                      <tr key={c.idContrato} className="hover:bg-slate-50">
+                        <td className="p-3 whitespace-nowrap">
+                          <div className="font-mono font-bold text-slate-800">{c.fechaFirma}</div>
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                            {c.estado}
+                          </span>
+                        </td>
+                        <td className="p-3 max-w-md">
+                          <div className="text-[11px] font-bold text-emerald-800">{c.entidad}</div>
+                          <p className="text-slate-700 line-clamp-2 mt-0.5">{c.objeto}</p>
+                        </td>
+                        <td className="p-3 max-w-[180px]">
+                          <div className="font-semibold text-slate-900 truncate" title={c.contratista}>{c.contratista}</div>
+                          <div className="text-[10px] font-mono text-slate-500">{c.modalidad}</div>
+                        </td>
+                        <td className="p-3 text-right font-mono font-black text-slate-900 whitespace-nowrap">
+                          {formatCOP(c.valorContrato)}
+                        </td>
+                        <td className="p-3 text-center">
+                          <a
+                            href={c.urlProceso}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px] border border-emerald-200"
+                          >
+                            <span>SECOP</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1">
+              <Info className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Fuente oficial: {auditResult.fuenteOficial}</span>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
