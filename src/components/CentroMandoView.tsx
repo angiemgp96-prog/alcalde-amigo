@@ -1192,9 +1192,9 @@ export const CentroMandoView: React.FC<CentroMandoViewProps> = ({
             },
             { 
               id: 'territorio', 
-              badge: isCaparrapi ? '63 VEREDAS' : 'INSPECCIONES',
+              badge: isCaparrapi ? '120+ VEREDAS' : 'INSPECCIONES',
               label: '5. Problemas por vereda', 
-              sublabel: isCaparrapi ? 'Diagnóstico rural 1 Clic' : 'Corredores y fichas 1 Clic',
+              sublabel: isCaparrapi ? '120+ veredas e inspecciones' : 'Corredores y fichas 1 Clic',
               icon: '🗺️',
               activeColor: 'from-teal-600 via-emerald-600 to-cyan-700 border-teal-400/50 shadow-teal-950/50'
             }
