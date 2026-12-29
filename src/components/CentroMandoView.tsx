@@ -66,6 +66,7 @@ export const CentroMandoView: React.FC<CentroMandoViewProps> = ({
   const [activeTab, setActiveTab] = useState<string>(
     currentTab === 'gira' || currentTab === 'veredas' ? 'territorio' : (currentTab || 'radiografia')
   );
+  const [veredaLookup, setVeredaLookup] = useState<string>(isCaparrapi ? 'San Carlos' : 'Piedras Negras');
   const [territorioSubTab, setTerritorioSubTab] = useState<'gira' | 'directorio'>(
     currentTab === 'veredas' ? 'directorio' : 'gira'
   );
@@ -1231,6 +1232,138 @@ export const CentroMandoView: React.FC<CentroMandoViewProps> = ({
           })}
         </div>
       </div>
+
+      {/* TABLERO EJECUTIVO SUPERIOR: DINERO + PROBLEMAS + OPORTUNIDAD */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-1">
+          <span className="text-[10px] font-black uppercase text-emerald-400">💰 Dinero Real (SECOP II)</span>
+          <div className="text-lg font-black text-white font-mono">
+            {secopAudit ? `$ ${secopAudit.totalContratadoCop.toLocaleString('es-CO')}` : 'Abre Auditoría para cargar'}
+          </div>
+          <p className="text-[11px] text-slate-400">
+            {secopAudit
+              ? `En alertas/riesgo: $${secopAudit.totalDineroEnAlertasCop.toLocaleString('es-CO')} (${secopAudit.contratosConAlerta} alertas)`
+              : 'Conecta los contratos reales del municipio'}
+          </p>
+        </div>
+
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-1">
+          <span className="text-[10px] font-black uppercase text-amber-400">📣 Problemas Reales (Voz del Pueblo)</span>
+          <div className="text-lg font-black text-white font-mono">{citizenNeeds.length} Reportes</div>
+          <p className="text-[11px] text-slate-400 truncate">
+            {citizenNeeds.length > 0
+              ? `Último: ${citizenNeeds[0].veredaBarrio} — ${citizenNeeds[0].problematicaSintetizada}`
+              : 'Aún no hay reportes ciudadanos en esta sesión'}
+          </p>
+        </div>
+
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-1">
+          <span className="text-[10px] font-black uppercase text-cyan-400">🎯 Oportunidad de Gestión</span>
+          <div className="text-sm font-black text-white">
+            {citizenNeeds.length > 0 ? `Priorizar ${citizenNeeds[0].veredaBarrio}` : 'Cruce Veredal + MGA'}
+          </div>
+          <p className="text-[11px] text-slate-400">
+            {citizenNeeds.length > 0
+              ? `Sector: ${citizenNeeds[0].sector} • Radicar proyecto MGA ante Fondo Nacional`
+              : 'Usa el Paso 2 para ver qué pide la gente y qué falta en SECOP II'}
+          </p>
+        </div>
+      </div>
+
+      {/* FICHA REAL COMPLETA POR VEREDA (CUANDO ESTÁ EN PASO 2: PROBLEMAS POR VEREDA) */}
+      {activeTab === 'territorio' && (() => {
+        const qVereda = veredaLookup.trim().toLowerCase();
+        const quickVeredas = isCaparrapi
+          ? ['San Carlos', 'San Ramón', 'Potosí', 'El Llano', 'Dindal', 'Córdoba', 'Tatí']
+          : ['Piedras Negras', 'Versalles', 'Puerto Bogotá', 'El Hato', 'San José'];
+
+        const matchedNeeds = citizenNeeds.filter(n =>
+          !qVereda ||
+          n.veredaBarrio.toLowerCase().includes(qVereda) ||
+          n.audioTranscripcion.toLowerCase().includes(qVereda)
+        );
+        const matchedContracts = (secopAudit?.contratos || []).filter(c =>
+          !qVereda || c.objeto.toLowerCase().includes(qVereda)
+        );
+
+        return (
+          <div className="bg-slate-900/95 border border-teal-500/40 rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-black text-white">
+                  📍 Ficha Real de Vereda / Inspección: <span className="text-teal-300">{veredaLookup || 'Todas'}</span>
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Cruce directo de reportes ciudadanos (Voz del Pueblo) + contratos reales en SECOP II que mencionan esta vereda.
+                </p>
+              </div>
+              <input
+                type="text"
+                value={veredaLookup}
+                onChange={(e) => setVeredaLookup(e.target.value)}
+                placeholder="Buscar vereda (ej: San Carlos)..."
+                className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white w-full sm:w-64"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {quickVeredas.map(v => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setVeredaLookup(v)}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer border ${
+                    veredaLookup.toLowerCase() === v.toLowerCase()
+                      ? 'bg-teal-600 text-white border-teal-400'
+                      : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-teal-500/50'
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2">
+                <h4 className="font-black text-amber-300">📣 Lo que pide la gente en Voz del Pueblo ({matchedNeeds.length})</h4>
+                {matchedNeeds.length === 0 ? (
+                  <p className="text-slate-500">No hay reportes ciudadanos registrados para "{veredaLookup}" aún.</p>
+                ) : (
+                  <div className="space-y-2 max-h-52 overflow-y-auto">
+                    {matchedNeeds.map(n => (
+                      <div key={n.id} className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                        <div className="font-bold text-white">{n.sector} • Urgencia: {n.urgencia}</div>
+                        <p className="text-slate-300 mt-0.5">{n.problematicaSintetizada}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2">
+                <h4 className="font-black text-emerald-300">📄 Contratos reales en SECOP II para "{veredaLookup}" ({matchedContracts.length})</h4>
+                {!secopAudit ? (
+                  <p className="text-slate-500">Abre primero la pestaña "🔎 Auditoría EN VIVO" para cargar los contratos de SECOP II.</p>
+                ) : matchedContracts.length === 0 ? (
+                  <p className="text-slate-500">No se encontraron contratos en SECOP II que mencionen "{veredaLookup}" en su objeto.</p>
+                ) : (
+                  <div className="space-y-2 max-h-52 overflow-y-auto">
+                    {matchedContracts.map(c => (
+                      <div key={c.idContrato} className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                        <div className="flex justify-between gap-2">
+                          <span className="font-bold text-emerald-300 font-mono">$ {c.valorContrato.toLocaleString('es-CO')}</span>
+                          <a href={c.urlProceso} target="_blank" rel="noreferrer" className="text-cyan-400 underline text-[11px]">Ver SECOP</a>
+                        </div>
+                        <p className="text-slate-300 mt-0.5 line-clamp-2">{c.objeto}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {loading ? (
         <div className="p-16 text-center text-slate-400">
