@@ -51,7 +51,7 @@ export function App() {
   };
 
   const [municipioId, setMunicipioId] = useState<'guaduas' | 'caparrapi'>(getInitialMunicipio);
-  const [activeTab, setActiveTab] = useState<ActiveTab>(isDirectLinkLocked ? 'auditoria' : 'chat');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('chat');
   const [needs, setNeeds] = useState<CitizenNeed[]>([]);
   const [leads, setLeads] = useState<CitizenLead[]>([]);
   const [proposals, setProposals] = useState<BaseProposal[]>(getBaseProposals());
@@ -183,7 +183,8 @@ export function App() {
           }
         }}
         municipioId={municipioId}
-        onSelectMunicipio={handleSelectMunicipio}
+        onSelectMunicipio={isDirectLinkLocked ? () => {} : handleSelectMunicipio}
+        isTerritoryLocked={isDirectLinkLocked}
       />
 
       {/* Main Content Area */}

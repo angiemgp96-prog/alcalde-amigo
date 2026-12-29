@@ -289,8 +289,19 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
         </div>
       )}
 
+      {/* Pantalla de carga inmediata para Contratos SECOP II */}
+      {activeSection === 'contratos' && isLoading && (
+        <div className="bg-white rounded-3xl p-12 border border-slate-200 shadow-2xs text-center space-y-3">
+          <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto" />
+          <h3 className="text-base font-black text-slate-900">Consultando SECOP II en tiempo real...</h3>
+          <p className="text-xs text-slate-500">
+            Descargando contratos reales, pagos y alertas oficiales para {territoryLabel} desde datos.gov.co.
+          </p>
+        </div>
+      )}
+
       {/* Métricas Exactas Verificables (Pestaña Contratos) */}
-      {activeSection === 'contratos' && auditResult && !auditResult.error && (
+      {activeSection === 'contratos' && !isLoading && auditResult && !auditResult.error && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">

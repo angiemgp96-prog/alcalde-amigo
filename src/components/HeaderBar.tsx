@@ -16,6 +16,7 @@ interface HeaderBarProps {
   setShowAdminModal?: (show: boolean) => void;
   municipioId: 'guaduas' | 'caparrapi';
   onSelectMunicipio: (m: 'guaduas' | 'caparrapi') => void;
+  isTerritoryLocked?: boolean;
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
@@ -28,7 +29,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   showAdminModal: externalShowAdminModal,
   setShowAdminModal: externalSetShowAdminModal,
   municipioId,
-  onSelectMunicipio
+  onSelectMunicipio,
+  isTerritoryLocked = false
 }) => {
   const [showMunDropdown, setShowMunDropdown] = useState(false);
   const [internalShowAdminModal, setInternalShowAdminModal] = useState(false);
@@ -86,9 +88,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   </span>
                 </div>
 
-                {/* Selector de municipio: Bloqueado en Caparrapí salvo que se desbloquee modo admin */}
+                {/* Selector de municipio: Bloqueado si viene de link directo o si no es admin */}
                 <div className="relative mt-0.5 sm:mt-1">
-                  {isSecretAdminUnlocked ? (
+                  {isSecretAdminUnlocked && !isTerritoryLocked ? (
                     <>
                       <button
                         onClick={() => setShowMunDropdown(!showMunDropdown)}

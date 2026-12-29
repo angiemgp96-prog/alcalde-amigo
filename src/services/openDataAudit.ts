@@ -360,7 +360,7 @@ export interface PublicTenderItem {
 }
 
 /**
- * Consulta el Plan Anual de Adquisiciones (PAA) de los últimos 7 años en Datos Abiertos (SECOP II - 7c9s-4g2b.json)
+ * Consulta el Plan Anual de Adquisiciones (PAA) de los últimos 7 años en Datos Abiertos (SECOP II - b6m4-qgqv.json)
  */
 export async function fetchPaaLast7Years(territory: TerritorySelection): Promise<{
   items: PaaItem[];
@@ -369,7 +369,7 @@ export async function fetchPaaLast7Years(territory: TerritorySelection): Promise
 }> {
   const currentYear = new Date().getFullYear();
   const minYear = currentYear - 7;
-  const baseUrl = 'https://www.datos.gov.co/resource/7c9s-4g2b.json';
+  const baseUrl = 'https://www.datos.gov.co/resource/b6m4-qgqv.json';
 
   let whereClause = `anno >= '${minYear}'`;
   if (territory.scope === 'municipio') {
@@ -391,11 +391,11 @@ export async function fetchPaaLast7Years(territory: TerritorySelection): Promise
       id: String(r.id_paa || r.codigo_unspsc || `PAA-${idx}`),
       anio: String(r.anno || 'N/D'),
       entidad: String(r.nombre_entidad || 'Entidad no especificada'),
-      descripcion: String(r.descripcion || r.nombre_del_proyecto || 'Sin descripción'),
-      valorTotal: parseNumeric(r.valor_total_estimado || r.valor_estimado),
-      modalidad: String(r.modalidad_de_seleccion || 'No especificada'),
-      fechaEstimada: String(r.fecha_estimada_de_inicio_de_proceso || r.duracion_estimada || 'N/D').substring(0, 10),
-      fuenteUrl: 'https://www.datos.gov.co/d/7c9s-4g2b'
+      descripcion: String(r.descripcion || r.nombre_del_proyecto || r.nombre_entidad || 'Plan Anual de Adquisiciones'),
+      valorTotal: parseNumeric(r.valor_total_estimado || r.valor_estimado || r.valor_total_del_paa),
+      modalidad: String(r.modalidad_de_seleccion || 'PAA SECOP II'),
+      fechaEstimada: String(r.fecha_estimada_de_inicio_de_proceso || r.fecha_de_publicacion || 'N/D').substring(0, 10),
+      fuenteUrl: 'https://www.datos.gov.co/d/b6m4-qgqv'
     }));
 
     const yearMap = new Map<string, { cantidad: number; totalPlaneadoCop: number }>();
