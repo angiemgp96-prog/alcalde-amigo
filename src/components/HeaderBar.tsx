@@ -135,15 +135,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               </div>
             </div>
 
-            {/* NAVEGACIÓN EN PANTALLA GRANDE (DESKTOP) */}
-            <div className="hidden lg:flex items-center gap-2">
-              
-              {/* AFUERA: BOT */}
+            {/* NAVEGACIÓN PRINCIPAL EN PANTALLA GRANDE: SOLO 3 BOTONES PRINCIPALES */}
+            <div className="hidden lg:flex items-center gap-3">
               <button
                 onClick={() => setActiveTab('chat')}
-                className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
                   activeTab === 'chat'
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-950/50 border border-emerald-400/40'
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg border border-emerald-400/40'
                     : 'bg-slate-900/80 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800'
                 }`}
               >
@@ -151,74 +149,19 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <span>Bot</span>
               </button>
 
-              {/* BOTÓN VOZ DEL PUEBLO */}
-              <button
-                onClick={() => setActiveTab('escucha')}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  activeTab === 'escucha'
-                    ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-lg shadow-orange-950/50 border border-amber-400/50'
-                    : 'bg-slate-900/80 text-amber-300 hover:text-white hover:bg-slate-800 border border-slate-800'
-                }`}
-                title="Voz del Pueblo: Propuestas y Prioridades Comunitarias"
-              >
-                <span>📣</span>
-                <span>Voz del Pueblo</span>
-                {needsCount > 0 && (
-                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white">
-                    {needsCount}
-                  </span>
-                )}
-              </button>
-
-              {/* VEEDURÍA & PETICIÓN */}
-              <button
-                onClick={() => setActiveTab('control')}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  activeTab === 'control'
-                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg border border-indigo-400/50'
-                    : 'bg-slate-900/80 text-indigo-300 hover:text-white hover:bg-slate-800 border border-slate-800'
-                }`}
-                title="Entidades de vigilancia y Derecho de Petición"
-              >
-                <span>⚖️</span>
-                <span>Veeduría & Petición</span>
-              </button>
-
-              {/* MÓDULOS DE ADMINISTRADOR (SOLO SI SE ESCRIBE 0777 O VÍA MODAL) */}
               {isSecretAdminUnlocked && (
-                <>
-                  {/* ADENTRO: CENTRO DE MANDO & MGA */}
-                  <button
-                    onClick={() => setActiveTab('radiografia')}
-                    className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer animate-fadeIn ${
-                      ['radiografia', 'politicas', 'mga', 'speech', 'territorio', 'gira', 'veredas'].includes(activeTab)
-                        ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-950/50 border border-cyan-400/40'
-                        : 'bg-slate-900/80 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800'
-                    }`}
-                  >
-                    <span>🏛️</span>
-                    <span>Centro de Mando & MGA (Adentro)</span>
-                  </button>
-
-                  {/* BOTÓN EXCLUSIVO: LICITAPRO SAAS */}
-                  <button
-                    onClick={() => setActiveTab('licitaciones')}
-                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer shadow-lg animate-fadeIn ${
-                      activeTab === 'licitaciones'
-                        ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white shadow-purple-950/70 border border-purple-400/50 scale-[1.03] ring-1 ring-purple-400/30'
-                        : 'bg-purple-950/40 text-purple-300 hover:text-white hover:bg-purple-900/60 border border-purple-800/70'
-                    }`}
-                    title="Plataforma de Licitaciones Públicas SECOP II"
-                  >
-                    <span>📑</span>
-                    <span className="font-extrabold tracking-wide">LicitaPro SaaS</span>
-                    <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-purple-500/30 text-purple-200 border border-purple-400/30 uppercase font-mono font-bold">
-                      SECOP
-                    </span>
-                  </button>
-                </>
+                <button
+                  onClick={() => setActiveTab('radiografia')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                    ['radiografia', 'politicas', 'mga', 'speech', 'territorio', 'gira', 'veredas'].includes(activeTab)
+                      ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg border border-cyan-400/40'
+                      : 'bg-slate-900/80 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800'
+                  }`}
+                >
+                  <span>🏛️</span>
+                  <span>Centro de Mando</span>
+                </button>
               )}
-
             </div>
 
             {/* BOTÓN PROTAGONISTA APARTE EN EL EXTREMO DERECHO */}
@@ -240,6 +183,46 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               </button>
             </div>
 
+          </div>
+
+          {/* FILA SECUNDARIA COMPACTA (DEBAJO DE LOS 3 PRINCIPALES, SIN MONTARSE) */}
+          <div className="hidden lg:flex flex-wrap items-center justify-end gap-4 pb-2 pt-1 border-t border-slate-800/60 text-[11px]">
+            <button
+              onClick={() => setActiveTab('escucha')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+                activeTab === 'escucha' ? 'text-amber-300 bg-amber-950/50' : 'text-slate-400 hover:text-amber-300'
+              }`}
+            >
+              <span>📣</span>
+              <span>Voz del Pueblo</span>
+              {needsCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white">
+                  {needsCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => setActiveTab('control')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+                activeTab === 'control' ? 'text-indigo-300 bg-indigo-950/50' : 'text-slate-400 hover:text-indigo-300'
+              }`}
+            >
+              <span>⚖️</span>
+              <span>Veeduría & Petición</span>
+            </button>
+
+            {isSecretAdminUnlocked && (
+              <button
+                onClick={() => setActiveTab('licitaciones')}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+                  activeTab === 'licitaciones' ? 'text-purple-300 bg-purple-950/50' : 'text-slate-400 hover:text-purple-300'
+                }`}
+              >
+                <span>📑</span>
+                <span>LicitaPro SaaS</span>
+              </button>
+            )}
           </div>
 
           {/* BARRA DE NAVEGACIÓN COMPACTA EN MÓVILES (< 1024px) */}
