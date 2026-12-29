@@ -43,16 +43,22 @@ import {
 import { runAutoAudit, sanitizeIntelligenceData } from '../services/autoAuditorService';
 import Chart from 'chart.js/auto';
 
+import { TerritoryAuditResult } from '../services/openDataAudit';
+
 interface CentroMandoViewProps {
   municipioId: 'guaduas' | 'caparrapi';
   currentTab?: string;
   onTabChange?: (tab: string) => void;
+  citizenNeeds?: CitizenNeed[];
+  secopAudit?: TerritoryAuditResult | null;
 }
 
 export const CentroMandoView: React.FC<CentroMandoViewProps> = ({ 
   municipioId,
   currentTab,
-  onTabChange
+  onTabChange,
+  citizenNeeds = [],
+  secopAudit = null
 }) => {
   const isCaparrapi = municipioId === 'caparrapi';
 
@@ -1152,51 +1158,43 @@ export const CentroMandoView: React.FC<CentroMandoViewProps> = ({
           {[
             { 
               id: 'radiografia', 
-              badge: 'REGISTRADURÍA',
+              badge: 'PASO 1 • REGISTRADURÍA',
               label: '1. Cómo votó la gente', 
               sublabel: 'Elecciones 2023 • 2019 • 2015',
               icon: '🗳️',
               activeColor: 'from-blue-600 via-indigo-600 to-cyan-600 border-cyan-400/50 shadow-cyan-950/50'
             },
             { 
-              id: 'auditoria', 
-              badge: 'SECOP II',
-              label: 'Auditoría Contratación', 
-              sublabel: `${contracts.length} Contratos Auditados`,
-              icon: '🔍',
-              activeColor: 'from-emerald-600 via-teal-600 to-emerald-700 border-emerald-400/50 shadow-emerald-950/50'
-            },
-            { 
-              id: 'politicas', 
-              badge: 'PROYECTOS NACIÓN',
-              label: '2. Dónde conseguir plata', 
-              sublabel: 'Fondos y convocatorias 2026',
-              icon: '🏛️',
-              activeColor: 'from-amber-600 via-yellow-600 to-orange-600 border-amber-400/50 shadow-amber-950/50'
+              id: 'territorio', 
+              badge: isCaparrapi ? 'PASO 2 • 120+ VEREDAS' : 'PASO 2 • RURAL',
+              label: '2. Problemas por vereda', 
+              sublabel: isCaparrapi ? 'Voz del Pueblo + SECOP II' : 'Corredores y fichas 1 Clic',
+              icon: '🗺️',
+              activeColor: 'from-teal-600 via-emerald-600 to-cyan-700 border-teal-400/50 shadow-teal-950/50'
             },
             { 
               id: 'mga', 
-              badge: 'INVERSIÓN DNP',
+              badge: 'PASO 3 • INVERSIÓN DNP',
               label: '3. Proyectos para radicar', 
               sublabel: 'Banco MGA listo para gestionar',
               icon: '📁',
               activeColor: 'from-purple-600 via-violet-600 to-indigo-600 border-purple-400/50 shadow-purple-950/50'
             },
             { 
-              id: 'speech', 
-              badge: 'ORATORIA',
-              label: '4. Qué decir en cada vereda', 
-              sublabel: 'Argumentos técnicos locales',
-              icon: '🎤',
-              activeColor: 'from-rose-600 via-pink-600 to-rose-700 border-rose-400/50 shadow-rose-950/50'
+              id: 'politicas', 
+              badge: 'PASO 4 • NACIÓN',
+              label: '4. Dónde conseguir plata', 
+              sublabel: 'Fondos y convocatorias 2026',
+              icon: '🏛️',
+              activeColor: 'from-amber-600 via-yellow-600 to-orange-600 border-amber-400/50 shadow-amber-950/50'
             },
             { 
-              id: 'territorio', 
-              badge: isCaparrapi ? '120+ VEREDAS' : 'INSPECCIONES',
-              label: '5. Problemas por vereda', 
-              sublabel: isCaparrapi ? '120+ veredas e inspecciones' : 'Corredores y fichas 1 Clic',
-              icon: '🗺️',
-              activeColor: 'from-teal-600 via-emerald-600 to-cyan-700 border-teal-400/50 shadow-teal-950/50'
+              id: 'speech', 
+              badge: 'PASO 5 • ORATORIA',
+              label: '5. Qué decir en cada vereda', 
+              sublabel: 'Argumentos con datos reales',
+              icon: '🎤',
+              activeColor: 'from-rose-600 via-pink-600 to-rose-700 border-rose-400/50 shadow-rose-950/50'
             }
           ].filter(tab => tab.id !== 'auditoria').map(tab => {
             const isActive = activeTab === tab.id || (tab.id === 'territorio' && (activeTab === 'gira' || activeTab === 'veredas'));

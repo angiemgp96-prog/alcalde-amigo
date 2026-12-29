@@ -201,6 +201,8 @@ export function App() {
             municipioId={municipioId}
             currentTab={activeTab}
             onTabChange={(tab) => setActiveTab(tab as ActiveTab)}
+            citizenNeeds={needs}
+            secopAudit={cachedAudit}
           />
         )}
 
