@@ -328,3 +328,139 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
     };
   }
 }
+
+
+export interface PaaItem {
+  id: string;
+  anio: string;
+  entidad: string;
+  descripcion: string;
+  valorTotal: number;
+  modalidad: string;
+  fechaEstimada: string;
+  fuenteUrl: string;
+}
+
+export interface PaaYearSummary {
+  anio: string;
+  cantidad: number;
+  totalPlaneadoCop: number;
+}
+
+export interface PublicTenderItem {
+  idProceso: string;
+  entidad: string;
+  nombreProcedimiento: string;
+  descripcion: string;
+  modalidad: string;
+  estado: string;
+  precioBase: number;
+  fechaPublicacion: string;
+  urlProceso: string;
+}
+
+/**
+ * Consulta el Plan Anual de Adquisiciones (PAA) de los últimos 7 años en Datos Abiertos (SECOP II - 7c9s-4g2b.json)
+ */
+export async function fetchPaaLast7Years(territory: TerritorySelection): Promise<{
+  items: PaaItem[];
+  resumenPorAnio: PaaYearSummary[];
+  error?: string;
+}> {
+  const currentYear = new Date().getFullYear();
+  const minYear = currentYear - 7;
+  const baseUrl = 'https://www.datos.gov.co/resource/7c9s-4g2b.json';
+
+  let whereClause = `anno >= '${minYear}'`;
+  if (territory.scope === 'municipio') {
+    const muniNorm = normalizeForSoql(territory.municipio);
+    whereClause += ` AND (upper(nombre_entidad) like '%${muniNorm}%' OR upper(ciudad_entidad) like '%${muniNorm}%')`;
+  } else if (territory.scope === 'departamento') {
+    const dptoNorm = normalizeForSoql(territory.departamento);
+    whereClause += ` AND upper(departamento_entidad) like '%${dptoNorm}%'`;
+  }
+
+  try {
+    const url = `${baseUrl}?$where=${encodeURIComponent(whereClause)}&$order=anno DESC&$limit=100`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    if (!Array.isArray(rows)) throw new Error('Formato inesperado');
+
+    const items: PaaItem[] = rows.map((r: any, idx: number) => ({
+      id: String(r.id_paa || r.codigo_unspsc || `PAA-${idx}`),
+      anio: String(r.anno || 'N/D'),
+      entidad: String(r.nombre_entidad || 'Entidad no especificada'),
+      descripcion: String(r.descripcion || r.nombre_del_proyecto || 'Sin descripción'),
+      valorTotal: parseNumeric(r.valor_total_estimado || r.valor_estimado),
+      modalidad: String(r.modalidad_de_seleccion || 'No especificada'),
+      fechaEstimada: String(r.fecha_estimada_de_inicio_de_proceso || r.duracion_estimada || 'N/D').substring(0, 10),
+      fuenteUrl: 'https://www.datos.gov.co/d/7c9s-4g2b'
+    }));
+
+    const yearMap = new Map<string, { cantidad: number; totalPlaneadoCop: number }>();
+    items.forEach(it => {
+      const prev = yearMap.get(it.anio) || { cantidad: 0, totalPlaneadoCop: 0 };
+      yearMap.set(it.anio, {
+        cantidad: prev.cantidad + 1,
+        totalPlaneadoCop: prev.totalPlaneadoCop + it.valorTotal
+      });
+    });
+
+    const resumenPorAnio: PaaYearSummary[] = Array.from(yearMap.entries())
+      .map(([anio, d]) => ({ anio, ...d }))
+      .sort((a, b) => b.anio.localeCompare(a.anio));
+
+    return { items, resumenPorAnio };
+  } catch (err: any) {
+    return { items: [], resumenPorAnio: [], error: err?.message || 'Error consultando PAA en Datos Abiertos' };
+  }
+}
+
+/**
+ * Consulta Licitaciones Públicas reales en SECOP II Procesos de Contratación (p6dx-8zbt.json)
+ */
+export async function fetchPublicTenders(territory: TerritorySelection): Promise<{
+  tenders: PublicTenderItem[];
+  error?: string;
+}> {
+  const baseUrl = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
+  let whereClause = `upper(modalidad_de_contratacion) like '%LICITACI%'`;
+
+  if (territory.scope === 'municipio') {
+    const muniNorm = normalizeForSoql(territory.municipio);
+    whereClause += ` AND (upper(ciudad_entidad) like '%${muniNorm}%' OR upper(entidad) like '%${muniNorm}%')`;
+  } else if (territory.scope === 'departamento') {
+    const dptoNorm = normalizeForSoql(territory.departamento);
+    whereClause += ` AND upper(departamento_entidad) like '%${dptoNorm}%'`;
+  }
+
+  try {
+    const url = `${baseUrl}?$where=${encodeURIComponent(whereClause)}&$order=fecha_de_publicacion_del DESC&$limit=60`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    if (!Array.isArray(rows)) throw new Error('Formato inesperado');
+
+    const tenders: PublicTenderItem[] = rows.map((r: any, idx: number) => {
+      const urlRaw = r.urlproceso?.url || r.urlproceso || '';
+      return {
+        idProceso: String(r.id_del_proceso || r.referencia_del_proceso || `LIC-${idx}`),
+        entidad: String(r.entidad || 'Entidad no especificada'),
+        nombreProcedimiento: String(r.nombre_del_procedimiento || 'Licitación Pública'),
+        descripcion: String(r.descripci_n_del_procedimiento || r.nombre_del_procedimiento || 'Sin descripción'),
+        modalidad: String(r.modalidad_de_contratacion || 'Licitación Pública'),
+        estado: String(r.estado_del_procedimiento || r.estado_resumen || 'No especificado'),
+        precioBase: parseNumeric(r.precio_base),
+        fechaPublicacion: r.fecha_de_publicacion_del ? String(r.fecha_de_publicacion_del).substring(0, 10) : 'Sin fecha',
+        urlProceso: typeof urlRaw === 'string' && urlRaw.startsWith('http')
+          ? urlRaw
+          : 'https://www.datos.gov.co/d/p6dx-8zbt'
+      };
+    });
+
+    return { tenders };
+  } catch (err: any) {
+    return { tenders: [], error: err?.message || 'Error consultando Licitaciones Públicas en Datos Abiertos' };
+  }
+}

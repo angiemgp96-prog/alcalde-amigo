@@ -24,8 +24,22 @@ import {
 } from './services/api';
 
 export function App() {
+  const getDirectAccessFromUrl = (): 'guaduas' | 'caparrapi' | null => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const acceso = (params.get('acceso') || '').toLowerCase().trim();
+      if (acceso === 'caparrapi') return 'caparrapi';
+      if (acceso === 'guaduas') return 'guaduas';
+    }
+    return null;
+  };
+
+  const directAccessMuni = getDirectAccessFromUrl();
+  const isDirectLinkLocked = directAccessMuni !== null;
+
   // Detección inicial de municipio desde la URL o LocalStorage
   const getInitialMunicipio = (): 'guaduas' | 'caparrapi' => {
+    if (directAccessMuni) return directAccessMuni;
     if (typeof window !== 'undefined') {
       const path = window.location.pathname.toLowerCase();
       if (path.includes('caparrapi')) return 'caparrapi';
@@ -37,7 +51,7 @@ export function App() {
   };
 
   const [municipioId, setMunicipioId] = useState<'guaduas' | 'caparrapi'>(getInitialMunicipio);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('chat');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(isDirectLinkLocked ? 'auditoria' : 'chat');
   const [needs, setNeeds] = useState<CitizenNeed[]>([]);
   const [leads, setLeads] = useState<CitizenLead[]>([]);
   const [proposals, setProposals] = useState<BaseProposal[]>(getBaseProposals());
@@ -47,13 +61,13 @@ export function App() {
   const [activeTerritory, setActiveTerritory] = useState<TerritorySelection>({
     scope: 'municipio',
     departamento: 'Cundinamarca',
-    municipio: 'Guaduas',
-    codigoDane: '25320'
+    municipio: directAccessMuni === 'caparrapi' ? 'Caparrapí' : 'Guaduas',
+    codigoDane: directAccessMuni === 'caparrapi' ? '25148' : '25320'
   });
   const [cachedAudit, setCachedAudit] = useState<TerritoryAuditResult | null>(null);
 
   // MODO SECRETO ADMINISTRADOR ("0777")
-  const [isSecretAdminUnlocked, setIsSecretAdminUnlocked] = useState<boolean>(false);
+  const [isSecretAdminUnlocked, setIsSecretAdminUnlocked] = useState<boolean>(isDirectLinkLocked);
   const [showSecretToast, setShowSecretToast] = useState<boolean>(false);
   const [showAdminModal, setShowAdminModal] = useState<boolean>(false);
 
@@ -187,8 +201,11 @@ export function App() {
           <AuditorRealView
             activeTerritory={activeTerritory}
             cachedAudit={cachedAudit}
+            isTerritoryLocked={isDirectLinkLocked}
             onChangeTerritory={(t, audit) => {
-              setActiveTerritory(t);
+              if (!isDirectLinkLocked) {
+                setActiveTerritory(t);
+              }
               setCachedAudit(audit);
             }}
           />

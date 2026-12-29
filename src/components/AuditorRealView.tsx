@@ -3,9 +3,14 @@ import {
   TerritorySelection,
   DivipolaMunicipio,
   TerritoryAuditResult,
+  PaaItem,
+  PaaYearSummary,
+  PublicTenderItem,
   FEATURED_MUNICIPIOS,
   fetchColombiaDivipola,
-  fetchTerritorySecopAudit
+  fetchTerritorySecopAudit,
+  fetchPaaLast7Years,
+  fetchPublicTenders
 } from '../services/openDataAudit';
 import { formatCOP } from '../utils/formatters';
 import {
@@ -17,13 +22,20 @@ interface AuditorRealViewProps {
   activeTerritory: TerritorySelection;
   onChangeTerritory: (territory: TerritorySelection, auditData: TerritoryAuditResult | null) => void;
   cachedAudit: TerritoryAuditResult | null;
+  isTerritoryLocked?: boolean;
 }
 
 export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
   activeTerritory,
   onChangeTerritory,
-  cachedAudit
+  cachedAudit,
+  isTerritoryLocked = false
 }) => {
+  const [activeSection, setActiveSection] = useState<'contratos' | 'paa' | 'licitaciones'>('contratos');
+  const [paaData, setPaaData] = useState<{ items: PaaItem[]; resumenPorAnio: PaaYearSummary[]; error?: string } | null>(null);
+  const [loadingPaa, setLoadingPaa] = useState(false);
+  const [tendersData, setTendersData] = useState<{ tenders: PublicTenderItem[]; error?: string } | null>(null);
+  const [loadingTenders, setLoadingTenders] = useState(false);
   const [municipiosList, setMunicipiosList] = useState<DivipolaMunicipio[]>(FEATURED_MUNICIPIOS);
   const [scope, setScope] = useState<'municipio' | 'departamento' | 'nacional'>(activeTerritory.scope);
   const [selectedDepto, setSelectedDepto] = useState<string>(activeTerritory.departamento || 'Cundinamarca');
@@ -60,10 +72,32 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
     };
 
     setIsLoading(true);
+    setPaaData(null);
+    setTendersData(null);
     const result = await fetchTerritorySecopAudit(target);
     setAuditResult(result);
     onChangeTerritory(target, result);
     setIsLoading(false);
+  };
+
+  const handleOpenPaa = async () => {
+    setActiveSection('paa');
+    if (!paaData && !loadingPaa) {
+      setLoadingPaa(true);
+      const res = await fetchPaaLast7Years(activeTerritory);
+      setPaaData(res);
+      setLoadingPaa(false);
+    }
+  };
+
+  const handleOpenTenders = async () => {
+    setActiveSection('licitaciones');
+    if (!tendersData && !loadingTenders) {
+      setLoadingTenders(true);
+      const res = await fetchPublicTenders(activeTerritory);
+      setTendersData(res);
+      setLoadingTenders(false);
+    }
   };
 
   const handleQuickSelect = (depto: string, muni: string) => {
@@ -110,36 +144,43 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             </p>
           </div>
 
-          {/* Accesos rápidos iniciales */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-500 mr-1">Inicio rápido:</span>
-            <button
-              type="button"
-              onClick={() => handleQuickSelect('Cundinamarca', 'Guaduas')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                activeTerritory.scope === 'municipio' && activeTerritory.municipio === 'Guaduas'
-                  ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
-              }`}
-            >
-              📍 Guaduas
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickSelect('Cundinamarca', 'Caparrapí')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                activeTerritory.scope === 'municipio' && activeTerritory.municipio === 'Caparrapí'
-                  ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
-              }`}
-            >
-              📍 Caparrapí
-            </button>
-          </div>
+          {/* Accesos rápidos iniciales (ocultos si el link directo bloqueó el municipio) */}
+          {!isTerritoryLocked ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold text-slate-500 mr-1">Inicio rápido:</span>
+              <button
+                type="button"
+                onClick={() => handleQuickSelect('Cundinamarca', 'Guaduas')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  activeTerritory.scope === 'municipio' && activeTerritory.municipio === 'Guaduas'
+                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
+                }`}
+              >
+                📍 Guaduas
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickSelect('Cundinamarca', 'Caparrapí')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  activeTerritory.scope === 'municipio' && activeTerritory.municipio === 'Caparrapí'
+                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
+                }`}
+              >
+                📍 Caparrapí
+              </button>
+            </div>
+          ) : (
+            <span className="px-3 py-1.5 rounded-xl bg-slate-900 text-emerald-300 text-xs font-black border border-slate-700">
+              🔒 Acceso Directo Fijo: {activeTerritory.municipio}
+            </span>
+          )}
         </div>
 
-        {/* Selector de todo Colombia + Botón Entrenar */}
-        <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+        {/* Selector de todo Colombia + Botón Entrenar (oculto si el acceso es fijo por link directo) */}
+        {!isTerritoryLocked && (
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">Alcance de Auditoría</label>
             <select
@@ -198,6 +239,44 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             <span>{isLoading ? 'Consultando Datos Oficiales...' : 'Entrenar / Activar Territorio'}</span>
           </button>
         </div>
+        )}
+
+        {/* Pestañas de Auditoría: Contratos / PAA 7 años / Licitaciones Públicas */}
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={() => setActiveSection('contratos')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              activeSection === 'contratos'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            📄 Contratos (SECOP II)
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenPaa}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              activeSection === 'paa'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            📅 Plan Anual de Adquisiciones (7 años)
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenTenders}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              activeSection === 'licitaciones'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            🏛️ Licitaciones Públicas
+          </button>
+        </div>
       </div>
 
       {/* Error de red si aplica */}
@@ -210,8 +289,8 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
         </div>
       )}
 
-      {/* Métricas Exactas Verificables */}
-      {auditResult && !auditResult.error && (
+      {/* Métricas Exactas Verificables (Pestaña Contratos) */}
+      {activeSection === 'contratos' && auditResult && !auditResult.error && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
@@ -405,6 +484,172 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             </div>
           </div>
         </>
+      )}
+
+      {/* PESTAÑA 2: PLAN ANUAL DE ADQUISICIONES (ÚLTIMOS 7 AÑOS) */}
+      {activeSection === 'paa' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-lg font-black text-slate-900">
+                📅 Plan Anual de Adquisiciones (Últimos 7 Años)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Fuente oficial gratuita: Datos Abiertos Colombia - SECOP II PAA (datos.gov.co/d/7c9s-4g2b)
+              </p>
+            </div>
+            <a
+              href="https://www.datos.gov.co/d/7c9s-4g2b"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200"
+            >
+              <span>Ver fuente PAA</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          {loadingPaa ? (
+            <div className="p-10 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
+              <RefreshCw className="w-6 h-6 text-emerald-600 animate-spin" />
+              <span>Consultando Plan Anual de Adquisiciones de los últimos 7 años...</span>
+            </div>
+          ) : paaData?.error ? (
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900">
+              No se pudo consultar el PAA en línea ({paaData.error}).
+            </div>
+          ) : !paaData || paaData.items.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl">
+              No se encontraron registros del Plan Anual de Adquisiciones en SECOP II para {territoryLabel} en los últimos 7 años.
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                {paaData.resumenPorAnio.map(y => (
+                  <div key={y.anio} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                    <div className="text-sm font-black text-slate-900">{y.anio}</div>
+                    <div className="text-[11px] font-bold text-emerald-700 font-mono mt-0.5">
+                      {formatCOP(y.totalPlaneadoCop)}
+                    </div>
+                    <div className="text-[10px] text-slate-500">{y.cantidad} ítems</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px] border-b border-slate-200">
+                    <tr>
+                      <th className="p-3">Año</th>
+                      <th className="p-3">Entidad & Descripción</th>
+                      <th className="p-3">Modalidad</th>
+                      <th className="p-3 text-right">Valor Estimado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paaData.items.slice(0, 40).map((it, i) => (
+                      <tr key={`${it.id}-${i}`} className="hover:bg-slate-50">
+                        <td className="p-3 font-mono font-black text-slate-900">{it.anio}</td>
+                        <td className="p-3 max-w-md">
+                          <div className="text-[11px] font-bold text-emerald-800">{it.entidad}</div>
+                          <p className="text-slate-700 line-clamp-2 mt-0.5">{it.descripcion}</p>
+                        </td>
+                        <td className="p-3 text-slate-600">{it.modalidad}</td>
+                        <td className="p-3 text-right font-mono font-black text-slate-900 whitespace-nowrap">
+                          {formatCOP(it.valorTotal)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* PESTAÑA 3: LICITACIONES PÚBLICAS */}
+      {activeSection === 'licitaciones' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-lg font-black text-slate-900">
+                🏛️ Licitaciones Públicas Realizadas
+              </h3>
+              <p className="text-xs text-slate-500">
+                Fuente oficial gratuita: SECOP II Procesos de Contratación (datos.gov.co/d/p6dx-8zbt)
+              </p>
+            </div>
+            <a
+              href="https://www.datos.gov.co/d/p6dx-8zbt"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200"
+            >
+              <span>Ver fuente SECOP II</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          {loadingTenders ? (
+            <div className="p-10 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
+              <RefreshCw className="w-6 h-6 text-emerald-600 animate-spin" />
+              <span>Consultando Licitaciones Públicas en SECOP II...</span>
+            </div>
+          ) : tendersData?.error ? (
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900">
+              No se pudieron consultar las licitaciones ({tendersData.error}).
+            </div>
+          ) : !tendersData || tendersData.tenders.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl">
+              No se encontraron procesos bajo modalidad de Licitación Pública en SECOP II para {territoryLabel}.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px] border-b border-slate-200">
+                  <tr>
+                    <th className="p-3">Publicación / Estado</th>
+                    <th className="p-3">Entidad & Objeto de Licitación</th>
+                    <th className="p-3 text-right">Precio Base</th>
+                    <th className="p-3 text-center">Proceso</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {tendersData.tenders.map((t, i) => (
+                    <tr key={`${t.idProceso}-${i}`} className="hover:bg-slate-50">
+                      <td className="p-3 whitespace-nowrap">
+                        <div className="font-mono font-bold text-slate-800">{t.fechaPublicacion}</div>
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                          {t.estado}
+                        </span>
+                      </td>
+                      <td className="p-3 max-w-md">
+                        <div className="text-[11px] font-bold text-emerald-800">{t.entidad}</div>
+                        <div className="font-bold text-slate-900">{t.nombreProcedimiento}</div>
+                        <p className="text-slate-600 line-clamp-2 mt-0.5">{t.descripcion}</p>
+                      </td>
+                      <td className="p-3 text-right font-mono font-black text-slate-900 whitespace-nowrap">
+                        {formatCOP(t.precioBase)}
+                      </td>
+                      <td className="p-3 text-center">
+                        <a
+                          href={t.urlProceso}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px] border border-emerald-200"
+                        >
+                          <span>SECOP</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
