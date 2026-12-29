@@ -147,6 +147,19 @@ function parseNumeric(val: any): number {
   return isNaN(n) ? 0 : n;
 }
 
+async function fetchWithRetry(url: string, retries = 2): Promise<Response> {
+  for (let i = 0; i <= retries; i++) {
+    const res = await fetch(url);
+    if (res.ok) return res;
+    if ((res.status === 503 || res.status === 429) && i < retries) {
+      await new Promise(r => setTimeout(r, 1200 * (i + 1)));
+      continue;
+    }
+    return res;
+  }
+  throw new Error('Error de red al consultar Datos Abiertos');
+}
+
 /**
  * Consulta contratos reales en SECOP II (datos.gov.co/resource/jbjy-vk9h.json)
  * según el alcance territorial (municipio, departamento o nacional).
@@ -155,21 +168,19 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
   const fechaConsulta = new Date().toLocaleString('es-CO');
   const baseUrl = 'https://www.datos.gov.co/resource/jbjy-vk9h.json';
 
-  let whereClause = '';
+  let queryUrl = '';
   if (territory.scope === 'municipio') {
-    const muniNorm = normalizeForSoql(territory.municipio);
-    whereClause = `upper(ciudad) like '%${muniNorm}%' OR upper(nombre_entidad) like '%${muniNorm}%'`;
+    const qTerm = normalizeForSoql(territory.municipio);
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$order=fecha_de_firma DESC&$limit=80`;
   } else if (territory.scope === 'departamento') {
-    const dptoNorm = normalizeForSoql(territory.departamento);
-    whereClause = `upper(departamento) like '%${dptoNorm}%'`;
+    const qTerm = normalizeForSoql(territory.departamento);
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$order=fecha_de_firma DESC&$limit=80`;
   } else {
-    whereClause = `valor_del_contrato > 0`;
+    queryUrl = `${baseUrl}?$where=${encodeURIComponent('valor_del_contrato > 0')}&$order=fecha_de_firma DESC&$limit=80`;
   }
 
-  const queryUrl = `${baseUrl}?$where=${encodeURIComponent(whereClause)}&$order=fecha_de_firma DESC&$limit=80`;
-
   try {
-    const res = await fetch(queryUrl);
+    const res = await fetchWithRetry(queryUrl);
     if (!res.ok) {
       throw new Error(`La API de Datos Abiertos respondió con código ${res.status}`);
     }
@@ -371,18 +382,19 @@ export async function fetchPaaLast7Years(territory: TerritorySelection): Promise
   const minYear = currentYear - 7;
   const baseUrl = 'https://www.datos.gov.co/resource/b6m4-qgqv.json';
 
-  let whereClause = `anno >= '${minYear}'`;
+  let url = '';
   if (territory.scope === 'municipio') {
-    const muniNorm = normalizeForSoql(territory.municipio);
-    whereClause += ` AND (upper(nombre_entidad) like '%${muniNorm}%' OR upper(municipio_paa) like '%${muniNorm}%')`;
+    const qTerm = normalizeForSoql(territory.municipio);
+    url = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(`anno >= '${minYear}'`)}&$order=anno DESC&$limit=100`;
   } else if (territory.scope === 'departamento') {
-    const dptoNorm = normalizeForSoql(territory.departamento);
-    whereClause += ` AND upper(departamento_paa) like '%${dptoNorm}%'`;
+    const qTerm = normalizeForSoql(territory.departamento);
+    url = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(`anno >= '${minYear}'`)}&$order=anno DESC&$limit=100`;
+  } else {
+    url = `${baseUrl}?$where=${encodeURIComponent(`anno >= '${minYear}'`)}&$order=anno DESC&$limit=100`;
   }
 
   try {
-    const url = `${baseUrl}?$where=${encodeURIComponent(whereClause)}&$order=anno DESC&$limit=100`;
-    const res = await fetch(url);
+    const res = await fetchWithRetry(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = await res.json();
     if (!Array.isArray(rows)) throw new Error('Formato inesperado');
@@ -425,19 +437,20 @@ export async function fetchPublicTenders(territory: TerritorySelection): Promise
   error?: string;
 }> {
   const baseUrl = 'https://www.datos.gov.co/resource/p6dx-8zbt.json';
-  let whereClause = `upper(modalidad_de_contratacion) like '%LICITACI%'`;
-
+  let url = '';
+  const whereModalidad = `upper(modalidad_de_contratacion) like '%LICITACI%'`;
   if (territory.scope === 'municipio') {
-    const muniNorm = normalizeForSoql(territory.municipio);
-    whereClause += ` AND (upper(ciudad_entidad) like '%${muniNorm}%' OR upper(entidad) like '%${muniNorm}%')`;
+    const qTerm = normalizeForSoql(territory.municipio);
+    url = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(whereModalidad)}&$order=fecha_de_publicacion_del DESC&$limit=60`;
   } else if (territory.scope === 'departamento') {
-    const dptoNorm = normalizeForSoql(territory.departamento);
-    whereClause += ` AND upper(departamento_entidad) like '%${dptoNorm}%'`;
+    const qTerm = normalizeForSoql(territory.departamento);
+    url = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(whereModalidad)}&$order=fecha_de_publicacion_del DESC&$limit=60`;
+  } else {
+    url = `${baseUrl}?$where=${encodeURIComponent(whereModalidad)}&$order=fecha_de_publicacion_del DESC&$limit=60`;
   }
 
   try {
-    const url = `${baseUrl}?$where=${encodeURIComponent(whereClause)}&$order=fecha_de_publicacion_del DESC&$limit=60`;
-    const res = await fetch(url);
+    const res = await fetchWithRetry(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = await res.json();
     if (!Array.isArray(rows)) throw new Error('Formato inesperado');

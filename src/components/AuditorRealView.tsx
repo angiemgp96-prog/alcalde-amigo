@@ -78,6 +78,21 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
     setAuditResult(result);
     onChangeTerritory(target, result);
     setIsLoading(false);
+
+    // Precarga en segundo plano (PAA 7 años y Licitaciones Públicas) para respuesta instantánea
+    setTimeout(async () => {
+      try {
+        const paa = await fetchPaaLast7Years(target);
+        setPaaData(paa);
+      } catch {}
+    }, 600);
+
+    setTimeout(async () => {
+      try {
+        const tenders = await fetchPublicTenders(target);
+        setTendersData(tenders);
+      } catch {}
+    }, 1400);
   };
 
   const handleOpenPaa = async () => {
@@ -136,7 +151,7 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
               <span>Auditoría Pública en Tiempo Real • Datos Abiertos Colombia</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-              Auditoría Real: <span className="text-emerald-700">{territoryLabel}</span>
+              Auditoría: <span className="text-emerald-700">{territoryLabel}</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-3xl">
               Consulta directa a contratos públicos reales (SECOP II / <code className="bg-slate-100 px-1 rounded">datos.gov.co</code>).
@@ -536,8 +551,20 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
               <span>Consultando Plan Anual de Adquisiciones de los últimos 7 años...</span>
             </div>
           ) : paaData?.error ? (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900">
-              No se pudo consultar el PAA en línea ({paaData.error}).
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
+              <span>No se pudo consultar el PAA en línea ({paaData.error}).</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  setLoadingPaa(true);
+                  const res = await fetchPaaLast7Years(activeTerritory);
+                  setPaaData(res);
+                  setLoadingPaa(false);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-amber-600 text-white font-bold text-xs cursor-pointer"
+              >
+                🔄 Reintentar
+              </button>
             </div>
           ) : !paaData || paaData.items.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl">
@@ -618,8 +645,20 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
               <span>Consultando Licitaciones Públicas en SECOP II...</span>
             </div>
           ) : tendersData?.error ? (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900">
-              No se pudieron consultar las licitaciones ({tendersData.error}).
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
+              <span>No se pudieron consultar las licitaciones ({tendersData.error}).</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  setLoadingTenders(true);
+                  const res = await fetchPublicTenders(activeTerritory);
+                  setTendersData(res);
+                  setLoadingTenders(false);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-amber-600 text-white font-bold text-xs cursor-pointer"
+              >
+                🔄 Reintentar
+              </button>
             </div>
           ) : !tendersData || tendersData.tenders.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl">

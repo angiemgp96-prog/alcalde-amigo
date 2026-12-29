@@ -181,7 +181,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 title="Auditoría Real en vivo desde SECOP II / Datos Abiertos"
               >
                 <span>🔎</span>
-                <span>Auditoría Real</span>
+                <span>Auditoría</span>
               </button>
 
               {/* CONTROL CIUDADANO */}
