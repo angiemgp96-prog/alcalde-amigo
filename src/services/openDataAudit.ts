@@ -148,6 +148,30 @@ function parseNumeric(val: any): number {
   return isNaN(n) ? 0 : n;
 }
 
+function isPublicOrCommunityEntity(name: string): boolean {
+  const n = normalizeForSoql(name);
+  return (
+    n.includes('MUNICIPIO') ||
+    n.includes('ALCALDIA') ||
+    n.includes('DEPARTAMENTO') ||
+    n.includes('GOBERNACION') ||
+    n.includes('HOSPITAL') ||
+    n.startsWith('ESE ') ||
+    n.includes(' E.S.E') ||
+    n.includes('MINISTERIO') ||
+    n.includes('INSTITUTO') ||
+    n.includes('SECRETARIA') ||
+    n.includes('JUNTA DE ACCION COMUNAL') ||
+    n.startsWith('JAC ') ||
+    n.includes(' JAC ') ||
+    n.includes('ICCU') ||
+    n.includes('IDACO') ||
+    n.includes('INVIAS') ||
+    n.includes('SENA') ||
+    n.includes('ICBF')
+  );
+}
+
 async function fetchWithRetry(url: string, retries = 2): Promise<Response> {
   for (let i = 0; i <= retries; i++) {
     const res = await fetch(url);
@@ -172,12 +196,12 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
   let queryUrl = '';
   if (territory.scope === 'municipio') {
     const qTerm = normalizeForSoql(territory.municipio);
-    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$order=fecha_de_firma DESC&$limit=80`;
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$order=fecha_de_firma DESC&$limit=500`;
   } else if (territory.scope === 'departamento') {
     const qTerm = normalizeForSoql(territory.departamento);
-    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$order=fecha_de_firma DESC&$limit=80`;
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$order=fecha_de_firma DESC&$limit=500`;
   } else {
-    queryUrl = `${baseUrl}?$where=${encodeURIComponent('valor_del_contrato > 0')}&$order=fecha_de_firma DESC&$limit=80`;
+    queryUrl = `${baseUrl}?$where=${encodeURIComponent('valor_del_contrato > 0')}&$order=fecha_de_firma DESC&$limit=500`;
   }
 
   try {
@@ -284,7 +308,11 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
       }
 
       // 2. GRAVE: Contratación Directa ("a dedo") de alto valor (>= $50M)
-      if (c.modalidad.toLowerCase().includes('directa') && c.valorContrato >= 50000000) {
+      if (
+        c.modalidad.toLowerCase().includes('directa') &&
+        c.valorContrato >= 50000000 &&
+        !isPublicOrCommunityEntity(c.contratista)
+      ) {
         alertasScored.push({
           score: 90,
           alert: {
@@ -342,7 +370,7 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
     });
 
     topContratistas.forEach(tc => {
-      if (tc.contratos >= 3 && tc.nombre !== 'No especificado') {
+      if (tc.contratos >= 3 && tc.nombre !== 'No especificado' && !isPublicOrCommunityEntity(tc.nombre)) {
         alertasScored.push({
           score: 75 + tc.contratos,
           alert: {
@@ -555,12 +583,12 @@ export async function fetchSecopAuditByYear(
   let queryUrl = '';
   if (territory.scope === 'municipio') {
     const qTerm = normalizeForSoql(territory.municipio);
-    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=80`;
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=500`;
   } else if (territory.scope === 'departamento') {
     const qTerm = normalizeForSoql(territory.departamento);
-    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=80`;
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=500`;
   } else {
-    queryUrl = `${baseUrl}?$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=80`;
+    queryUrl = `${baseUrl}?$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=500`;
   }
 
   try {
@@ -633,7 +661,11 @@ export async function fetchSecopAuditByYear(
           }
         });
       }
-      if (c.modalidad.toLowerCase().includes('directa') && c.valorContrato >= 50000000) {
+      if (
+        c.modalidad.toLowerCase().includes('directa') &&
+        c.valorContrato >= 50000000 &&
+        !isPublicOrCommunityEntity(c.contratista)
+      ) {
         alertasScored.push({
           score: 90,
           alert: {
