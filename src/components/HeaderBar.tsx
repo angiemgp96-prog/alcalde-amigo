@@ -170,18 +170,21 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 )}
               </button>
 
-              {/* AUDITORÍA REAL (DATOS ABIERTOS COLOMBIA) */}
+              {/* AUDITORÍA (DATOS ABIERTOS COLOMBIA) - PROTAGONISTA */}
               <button
                 onClick={() => setActiveTab('auditoria')}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
                   activeTab === 'auditoria'
-                    ? 'bg-gradient-to-r from-cyan-600 to-teal-600 text-white shadow-lg border border-cyan-400/50'
-                    : 'bg-slate-900/80 text-cyan-300 hover:text-white hover:bg-slate-800 border border-slate-800'
+                    ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/30 border border-emerald-300 ring-2 ring-emerald-400/40'
+                    : 'bg-gradient-to-r from-emerald-950 to-teal-950 text-emerald-300 hover:text-white border border-emerald-500/50 shadow-md'
                 }`}
-                title="Auditoría Real en vivo desde SECOP II / Datos Abiertos"
+                title="Auditoría en vivo desde SECOP II / Datos Abiertos"
               >
                 <span>🔎</span>
                 <span>Auditoría</span>
+                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-emerald-400 text-slate-950">
+                  EN VIVO
+                </span>
               </button>
 
               {/* CONTROL CIUDADANO */}
