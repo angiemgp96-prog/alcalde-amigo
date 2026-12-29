@@ -54,6 +54,7 @@ export interface TerritoryAuditResult {
   contratosActivos: number;
   contratosTerminados: number;
   contratosConAlerta: number;
+  totalDineroEnAlertasCop: number;
   topContratistas: Array<{ nombre: string; contratos: number; montoTotal: number }>;
   alertas: AuditAlert[];
   contratos: SecopContract[];
@@ -359,6 +360,11 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
       .sort((a, b) => b.score - a.score)
       .map(x => x.alert);
 
+    const alertedIds = new Set(alertas.map(a => a.contratoId).filter(Boolean));
+    const totalDineroEnAlertasCop = contratos
+      .filter(c => alertedIds.has(c.idContrato))
+      .reduce((acc, c) => acc + c.valorContrato, 0);
+
     return {
       territory,
       fechaConsulta,
@@ -370,6 +376,7 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
       contratosActivos,
       contratosTerminados,
       contratosConAlerta: alertas.length,
+      totalDineroEnAlertasCop,
       topContratistas,
       alertas: alertas.slice(0, 12),
       contratos
@@ -386,6 +393,7 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
       contratosActivos: 0,
       contratosTerminados: 0,
       contratosConAlerta: 0,
+      totalDineroEnAlertasCop: 0,
       topContratistas: [],
       alertas: [],
       contratos: [],
@@ -675,6 +683,10 @@ export async function fetchSecopAuditByYear(
     });
 
     const alertas = alertasScored.sort((a, b) => b.score - a.score).map(x => x.alert);
+    const alertedIds = new Set(alertas.map(a => a.contratoId).filter(Boolean));
+    const totalDineroEnAlertasCop = contratos
+      .filter(c => alertedIds.has(c.idContrato))
+      .reduce((acc, c) => acc + c.valorContrato, 0);
 
     return {
       territory,
@@ -687,6 +699,7 @@ export async function fetchSecopAuditByYear(
       contratosActivos: contratos.filter(c => c.estado.toLowerCase().includes('ejecuci')).length,
       contratosTerminados: contratos.filter(c => c.estado.toLowerCase().includes('terminado') || c.estado.toLowerCase().includes('liquidado')).length,
       contratosConAlerta: alertas.length,
+      totalDineroEnAlertasCop,
       topContratistas: [],
       alertas,
       contratos
@@ -703,6 +716,7 @@ export async function fetchSecopAuditByYear(
       contratosActivos: 0,
       contratosTerminados: 0,
       contratosConAlerta: 0,
+      totalDineroEnAlertasCop: 0,
       topContratistas: [],
       alertas: [],
       contratos: [],

@@ -352,6 +352,29 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
       {/* Métricas Exactas Verificables (Pestaña Contratos) */}
       {activeSection === 'contratos' && !isLoading && auditResult && !auditResult.error && (
         <>
+          {/* Resumen Superior: Dinero en Alertas */}
+          <div className={`rounded-3xl p-5 border shadow-2xs flex flex-wrap items-center justify-between gap-4 ${
+            auditResult.totalDineroEnAlertasCop > 0
+              ? 'bg-red-50/80 border-red-200 text-red-950'
+              : 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+          }`}>
+            <div className="flex items-center gap-3">
+              <ShieldAlert className={`w-7 h-7 shrink-0 ${auditResult.totalDineroEnAlertasCop > 0 ? 'text-red-600' : 'text-emerald-600'}`} />
+              <div>
+                <span className="text-[11px] font-black uppercase tracking-wider block">
+                  Resumen Superior • Dinero en Alertas / Riesgo de Ejecución (SECOP II)
+                </span>
+                <p className="text-xs opacity-80">
+                  Suma única de contratos con alertas verificables (vencidos sin cerrar, sobrepagos, adiciones o contratación directa de alto monto).
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-2xl font-black font-mono">{formatCOP(auditResult.totalDineroEnAlertasCop)}</div>
+              <span className="text-[11px] font-bold">{auditResult.contratosConAlerta} alertas detectadas</span>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
               <span className="text-[11px] font-bold text-slate-500 uppercase">Contratos Encontrados (Muestra)</span>
@@ -596,6 +619,24 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             </div>
           ) : (
             <>
+              {/* Resumen Consolidado de los 7 Años */}
+              <div className="bg-slate-900 text-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <span className="text-[10px] font-bold text-emerald-300 uppercase tracking-wider block">
+                    Resumen Consolidado (Últimos 7 Años)
+                  </span>
+                  <div className="text-xl font-black font-mono text-white">
+                    {formatCOP(paaData.resumenPorAnio.reduce((acc, y) => acc + y.totalPlaneadoCop, 0))}
+                  </div>
+                  <span className="text-[11px] text-slate-400">
+                    Total planeado en {paaData.resumenPorAnio.length} año(s) registrados
+                  </span>
+                </div>
+                <div className="text-xs text-emerald-200 font-semibold">
+                  Haz clic en cualquier año abajo para auditar su dinero en alertas.
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
                 {paaData.resumenPorAnio.map(y => (
                   <button
@@ -646,6 +687,23 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                     </div>
                   ) : paaYearAudit && (
                     <div className="space-y-4">
+                      {/* Resumen Superior del Año: Dinero en Alertas */}
+                      <div className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${
+                        paaYearAudit.totalDineroEnAlertasCop > 0
+                          ? 'bg-red-50 border-red-200 text-red-950'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                      }`}>
+                        <div>
+                          <span className="text-[10px] font-black uppercase block">
+                            Dinero en Alertas / Riesgo ({selectedPaaYear})
+                          </span>
+                          <span className="text-xs opacity-80">
+                            {paaYearAudit.alertas.length} alerta(s) ordenadas por gravedad
+                          </span>
+                        </div>
+                        <div className="text-xl font-black font-mono">{formatCOP(paaYearAudit.totalDineroEnAlertasCop)}</div>
+                      </div>
+
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                         <div className="bg-white p-3.5 rounded-xl border border-slate-200">
                           <span className="text-[10px] font-bold text-slate-500 uppercase">Contratado SECOP II ({selectedPaaYear})</span>
