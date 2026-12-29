@@ -193,15 +193,16 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
   const fechaConsulta = new Date().toLocaleString('es-CO');
   const baseUrl = 'https://www.datos.gov.co/resource/jbjy-vk9h.json';
 
+  const periodStartWhere = `fecha_de_firma >= '2024-01-01T00:00:00'`;
   let queryUrl = '';
   if (territory.scope === 'municipio') {
     const qTerm = normalizeForSoql(territory.municipio);
-    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$order=fecha_de_firma DESC&$limit=500`;
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(periodStartWhere)}&$order=fecha_de_firma DESC&$limit=5000`;
   } else if (territory.scope === 'departamento') {
     const qTerm = normalizeForSoql(territory.departamento);
-    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$order=fecha_de_firma DESC&$limit=500`;
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(periodStartWhere)}&$order=fecha_de_firma DESC&$limit=5000`;
   } else {
-    queryUrl = `${baseUrl}?$where=${encodeURIComponent('valor_del_contrato > 0')}&$order=fecha_de_firma DESC&$limit=500`;
+    queryUrl = `${baseUrl}?$where=${encodeURIComponent(`${periodStartWhere} AND valor_del_contrato > 0`)}&$order=fecha_de_firma DESC&$limit=5000`;
   }
 
   try {
@@ -583,12 +584,12 @@ export async function fetchSecopAuditByYear(
   let queryUrl = '';
   if (territory.scope === 'municipio') {
     const qTerm = normalizeForSoql(territory.municipio);
-    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=500`;
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=5000`;
   } else if (territory.scope === 'departamento') {
     const qTerm = normalizeForSoql(territory.departamento);
-    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=500`;
+    queryUrl = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=5000`;
   } else {
-    queryUrl = `${baseUrl}?$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=500`;
+    queryUrl = `${baseUrl}?$where=${encodeURIComponent(yearWhere)}&$order=fecha_de_firma DESC&$limit=5000`;
   }
 
   try {
