@@ -1148,12 +1148,12 @@ export const CentroMandoView: React.FC<CentroMandoViewProps> = ({
         </div>
 
         {/* 3. SUB-NAVEGACIÓN INTERACTIVA DE TODOS LOS MÓDULOS (DISEÑO COCKPIT DE ALTO NIVEL) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mt-6 pt-6 border-t border-slate-800/80">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-800/80">
           {[
             { 
               id: 'radiografia', 
               badge: 'REGISTRADURÍA',
-              label: 'Votación & Historial', 
+              label: '1. Cómo votó la gente', 
               sublabel: 'Elecciones 2023 • 2019 • 2015',
               icon: '🗳️',
               activeColor: 'from-blue-600 via-indigo-600 to-cyan-600 border-cyan-400/50 shadow-cyan-950/50'
@@ -1169,32 +1169,32 @@ export const CentroMandoView: React.FC<CentroMandoViewProps> = ({
             { 
               id: 'politicas', 
               badge: 'PROYECTOS NACIÓN',
-              label: 'Fondos & Líneas 2026', 
-              sublabel: 'Convocatorias Presidenciales',
+              label: '2. Dónde conseguir plata', 
+              sublabel: 'Fondos y convocatorias 2026',
               icon: '🏛️',
               activeColor: 'from-amber-600 via-yellow-600 to-orange-600 border-amber-400/50 shadow-amber-950/50'
             },
             { 
               id: 'mga', 
               badge: 'INVERSIÓN DNP',
-              label: 'Banco Proyectos MGA', 
-              sublabel: 'Fichas BPIN & Reentrenamiento',
+              label: '3. Proyectos para radicar', 
+              sublabel: 'Banco MGA listo para gestionar',
               icon: '📁',
               activeColor: 'from-purple-600 via-violet-600 to-indigo-600 border-purple-400/50 shadow-purple-950/50'
             },
             { 
               id: 'speech', 
               badge: 'ORATORIA',
-              label: 'Simulador de Discurso', 
-              sublabel: 'Argumentario Técnico Veredal',
+              label: '4. Qué decir en cada vereda', 
+              sublabel: 'Argumentos técnicos locales',
               icon: '🎤',
               activeColor: 'from-rose-600 via-pink-600 to-rose-700 border-rose-400/50 shadow-rose-950/50'
             },
             { 
               id: 'territorio', 
               badge: isCaparrapi ? '63 VEREDAS' : 'INSPECCIONES',
-              label: 'Gira & Diagnóstico Rural', 
-              sublabel: isCaparrapi ? 'San Carlos & Fichas 1 Clic' : 'Corredores & Fichas 1 Clic',
+              label: '5. Problemas por vereda', 
+              sublabel: isCaparrapi ? 'Diagnóstico rural 1 Clic' : 'Corredores y fichas 1 Clic',
               icon: '🗺️',
               activeColor: 'from-teal-600 via-emerald-600 to-cyan-700 border-teal-400/50 shadow-teal-950/50'
             }
