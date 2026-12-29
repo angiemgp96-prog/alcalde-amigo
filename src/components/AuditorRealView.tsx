@@ -36,10 +36,12 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
   const [activeSection, setActiveSection] = useState<'contratos' | 'paa' | 'licitaciones' | 'cruce'>('contratos');
   const [cruceEneroText, setCruceEneroText] = useState('');
   const [cruceCierreText, setCruceCierreText] = useState('');
+  const [cruceSearch, setCruceSearch] = useState('');
+  const [cruceCopied, setCruceCopied] = useState(false);
   const [cruceResult, setCruceResult] = useState<{
-    relleno: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number }>;
-    traslados: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number }>;
-    iguales: Array<{ nombre: string; valorInicial: number }>;
+    relleno: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number; url?: string }>;
+    traslados: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number; url?: string }>;
+    iguales: Array<{ nombre: string; valorInicial: number; url?: string }>;
   } | null>(null);
   const [paaData, setPaaData] = useState<{ items: PaaItem[]; resumenPorAnio: PaaYearSummary[]; error?: string } | null>(null);
   const [loadingPaa, setLoadingPaa] = useState(false);
@@ -1003,8 +1005,8 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                     .filter(w => w.length >= 5);
 
                 const matchedContractIds = new Set<string>();
-                const relleno: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number }> = [];
-                const iguales: Array<{ nombre: string; valorInicial: number }> = [];
+                const relleno: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number; url?: string }> = [];
+                const iguales: Array<{ nombre: string; valorInicial: number; url?: string }> = [];
 
                 paaItems.forEach(item => {
                   const itemTokens = getTokens(item.descripcion);
@@ -1017,14 +1019,16 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                     matchedContractIds.add(match.idContrato);
                     iguales.push({
                       nombre: `[PAA ${item.anio}] ${item.descripcion.slice(0, 85)}`,
-                      valorInicial: item.valorTotal || match.valorContrato
+                      valorInicial: item.valorTotal || match.valorContrato,
+                      url: match.urlProceso
                     });
                   } else {
                     relleno.push({
                       nombre: `[PAA ${item.anio}] ${item.descripcion.slice(0, 85)}`,
                       valorInicial: item.valorTotal,
                       valorFinal: 0,
-                      diferencia: -item.valorTotal
+                      diferencia: -item.valorTotal,
+                      url: item.fuenteUrl
                     });
                   }
                 });
@@ -1036,7 +1040,8 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                     nombre: `[Contrato ${c.fechaFirma}] ${c.objeto.slice(0, 85)}`,
                     valorInicial: 0,
                     valorFinal: c.valorContrato,
-                    diferencia: c.valorContrato
+                    diferencia: c.valorContrato,
+                    url: c.urlProceso
                   }));
 
                 setCruceResult({ relleno, traslados, iguales });
@@ -1146,61 +1151,171 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             ⚖️ Cruzar Enero vs. Cierre Ahora
           </button>
 
-          {cruceResult && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
-              <div className="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2">
-                <h4 className="text-xs font-black text-red-900">
-                  🔴 Proyectos "Relleno" / Desfinanciados ({cruceResult.relleno.length})
-                </h4>
-                <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
-                  {cruceResult.relleno.length === 0 ? (
-                    <p className="text-slate-500">Ninguno detectado.</p>
-                  ) : cruceResult.relleno.map((r, i) => (
-                    <div key={i} className="bg-white p-2.5 rounded-xl border border-red-100">
-                      <div className="font-bold text-slate-900">{r.nombre}</div>
-                      <div className="text-[11px] font-mono text-red-700">
-                        Inicial: {formatCOP(r.valorInicial)} → Cierre: {formatCOP(r.valorFinal)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+          {cruceResult && (() => {
+            const totalRelleno = cruceResult.relleno.reduce((a, b) => a + b.valorInicial, 0);
+            const totalTraslados = cruceResult.traslados.reduce((a, b) => a + b.valorFinal, 0);
+            const totalIguales = cruceResult.iguales.reduce((a, b) => a + b.valorInicial, 0);
 
-              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
-                <h4 className="text-xs font-black text-emerald-900">
-                  🟢 Proyectos Nuevos o Con Adición ({cruceResult.traslados.length})
-                </h4>
-                <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
-                  {cruceResult.traslados.length === 0 ? (
-                    <p className="text-slate-500">Ninguno detectado.</p>
-                  ) : cruceResult.traslados.map((t, i) => (
-                    <div key={i} className="bg-white p-2.5 rounded-xl border border-emerald-100">
-                      <div className="font-bold text-slate-900">{t.nombre}</div>
-                      <div className="text-[11px] font-mono text-emerald-700">
-                        Inicial: {formatCOP(t.valorInicial)} → Cierre: {formatCOP(t.valorFinal)} (+{formatCOP(t.diferencia)})
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+            const classifySector = (txt: string) => {
+              const t = txt.toLowerCase();
+              if (t.includes('via') || t.includes('vía') || t.includes('puente') || t.includes('obra') || t.includes('acueduct') || t.includes('alcantarill')) return 'Vías e Infraestructura';
+              if (t.includes('evento') || t.includes('logist') || t.includes('alquiler') || t.includes('tarima') || t.includes('festival') || t.includes('turis')) return 'Eventos y Logística';
+              if (t.includes('educa') || t.includes('escuela') || t.includes('colegio') || t.includes('estudiant') || t.includes('pantalla') || t.includes('cultur')) return 'Educación y Cultura';
+              if (t.includes('salud') || t.includes('adulto mayor') || t.includes('psicosocial') || t.includes('hospital') || t.includes('aliment')) return 'Salud y Social';
+              if (t.includes('agro') || t.includes('campo') || t.includes('rural') || t.includes('panela') || t.includes('campesin')) return 'Agro y Campo';
+              return 'Funcionamiento y Suministros';
+            };
 
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
-                <h4 className="text-xs font-black text-slate-900">
-                  ✅ Ejecutados Tal Cual ({cruceResult.iguales.length})
-                </h4>
-                <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
-                  {cruceResult.iguales.length === 0 ? (
-                    <p className="text-slate-500">Ninguno detectado.</p>
-                  ) : cruceResult.iguales.map((eq, i) => (
-                    <div key={i} className="bg-white p-2.5 rounded-xl border border-slate-200">
-                      <div className="font-bold text-slate-900">{eq.nombre}</div>
-                      <div className="text-[11px] font-mono text-slate-600">{formatCOP(eq.valorInicial)}</div>
+            const sectorMap = new Map<string, number>();
+            cruceResult.traslados.forEach(t => {
+              const sec = classifySector(t.nombre);
+              sectorMap.set(sec, (sectorMap.get(sec) || 0) + t.valorFinal);
+            });
+            const sectorStats = Array.from(sectorMap.entries())
+              .map(([sector, monto]) => ({
+                sector,
+                monto,
+                pct: totalTraslados > 0 ? Math.round((monto / totalTraslados) * 1000) / 10 : 0
+              }))
+              .sort((a, b) => b.monto - a.monto);
+
+            const q = cruceSearch.trim().toLowerCase();
+            const fRelleno = q ? cruceResult.relleno.filter(x => x.nombre.toLowerCase().includes(q)) : cruceResult.relleno;
+            const fTraslados = q ? cruceResult.traslados.filter(x => x.nombre.toLowerCase().includes(q)) : cruceResult.traslados;
+            const fIguales = q ? cruceResult.iguales.filter(x => x.nombre.toLowerCase().includes(q)) : cruceResult.iguales;
+
+            return (
+              <div className="space-y-4 pt-2">
+                {/* Totales en dinero + Botón copiar informe */}
+                <div className="bg-slate-900 text-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex flex-wrap gap-6 text-xs">
+                    <div>
+                      <span className="text-[10px] text-red-300 font-bold uppercase block">Sin Ejecutar / "Relleno"</span>
+                      <span className="text-base font-black font-mono">{formatCOP(totalRelleno)}</span>
                     </div>
-                  ))}
+                    <div>
+                      <span className="text-[10px] text-emerald-300 font-bold uppercase block">Contratado Fuera del PAA</span>
+                      <span className="text-base font-black font-mono">{formatCOP(totalTraslados)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-300 font-bold uppercase block">Ejecutado Tal Cual</span>
+                      <span className="text-base font-black font-mono">{formatCOP(totalIguales)}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const summary = `INFORME CRUCE PAA - ${territoryLabel}\n• Sin ejecutar ("Relleno"): ${cruceResult.relleno.length} ítems (${formatCOP(totalRelleno)})\n• Contratados fuera del PAA / Nuevos: ${cruceResult.traslados.length} contratos (${formatCOP(totalTraslados)})\n• Ejecutados tal cual: ${cruceResult.iguales.length} ítems (${formatCOP(totalIguales)})\n\nRedirección por Sector:\n${sectorStats.map(s => `- ${s.sector}: ${formatCOP(s.monto)} (${s.pct}%)`).join('\n')}`;
+                      navigator.clipboard.writeText(summary);
+                      setCruceCopied(true);
+                      setTimeout(() => setCruceCopied(false), 2500);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shrink-0"
+                  >
+                    {cruceCopied ? '✓ Resumen Copiado' : '📋 Copiar Resumen para Veeduría'}
+                  </button>
+                </div>
+
+                {/* Estadística por sector */}
+                {sectorStats.length > 0 && (
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                    <h4 className="text-xs font-black text-slate-900 uppercase">
+                      📊 ¿A qué sector se redireccionaron los contratos fuera del PAA?
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {sectorStats.map(s => (
+                        <div key={s.sector} className="bg-white p-2.5 rounded-xl border border-slate-200 text-xs space-y-1">
+                          <div className="flex justify-between font-bold text-slate-800">
+                            <span>{s.sector}</span>
+                            <span className="text-emerald-700 font-mono">{s.pct}%</span>
+                          </div>
+                          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${s.pct}%` }} />
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500">{formatCOP(s.monto)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Buscador rápido */}
+                <div className="relative w-full sm:w-80">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    value={cruceSearch}
+                    onChange={(e) => setCruceSearch(e.target.value)}
+                    placeholder="Filtrar proyectos (ej: vía, evento, escuela)..."
+                    className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                  <div className="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2">
+                    <h4 className="text-xs font-black text-red-900">
+                      🔴 Proyectos "Relleno" / Desfinanciados ({fRelleno.length})
+                    </h4>
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+                      {fRelleno.length === 0 ? (
+                        <p className="text-slate-500">Ninguno detectado.</p>
+                      ) : fRelleno.map((r, i) => (
+                        <div key={i} className="bg-white p-2.5 rounded-xl border border-red-100">
+                          <div className="flex justify-between gap-2">
+                            <span className="font-bold text-slate-900">{r.nombre}</span>
+                            {r.url && <a href={r.url} target="_blank" rel="noreferrer" className="text-[10px] font-bold text-emerald-700 underline shrink-0">Verificar</a>}
+                          </div>
+                          <div className="text-[11px] font-mono text-red-700 mt-0.5">
+                            Inicial: {formatCOP(r.valorInicial)} → Cierre: {formatCOP(r.valorFinal)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+                    <h4 className="text-xs font-black text-emerald-900">
+                      🟢 Proyectos Nuevos o Con Adición ({fTraslados.length})
+                    </h4>
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+                      {fTraslados.length === 0 ? (
+                        <p className="text-slate-500">Ninguno detectado.</p>
+                      ) : fTraslados.map((t, i) => (
+                        <div key={i} className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                          <div className="flex justify-between gap-2">
+                            <span className="font-bold text-slate-900">{t.nombre}</span>
+                            {t.url && <a href={t.url} target="_blank" rel="noreferrer" className="text-[10px] font-bold text-emerald-700 underline shrink-0">SECOP</a>}
+                          </div>
+                          <div className="text-[11px] font-mono text-emerald-700 mt-0.5">
+                            Inicial: {formatCOP(t.valorInicial)} → Cierre: {formatCOP(t.valorFinal)} (+{formatCOP(t.diferencia)})
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
+                    <h4 className="text-xs font-black text-slate-900">
+                      ✅ Ejecutados Tal Cual ({fIguales.length})
+                    </h4>
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+                      {fIguales.length === 0 ? (
+                        <p className="text-slate-500">Ninguno detectado.</p>
+                      ) : fIguales.map((eq, i) => (
+                        <div key={i} className="bg-white p-2.5 rounded-xl border border-slate-200">
+                          <div className="flex justify-between gap-2">
+                            <span className="font-bold text-slate-900">{eq.nombre}</span>
+                            {eq.url && <a href={eq.url} target="_blank" rel="noreferrer" className="text-[10px] font-bold text-emerald-700 underline shrink-0">SECOP</a>}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-600 mt-0.5">{formatCOP(eq.valorInicial)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       )}
     </div>
