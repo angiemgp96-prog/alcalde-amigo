@@ -174,6 +174,15 @@ export const RamitosChatView: React.FC<RamitosChatViewProps> = ({
     setUseCustomAssetFailed(false);
   }, [currentExpresion]);
 
+  // Detener la voz de inmediato si el usuario sale de la pestaña del chat
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
   // Helper para verificar si Ramitos planteó una pregunta o propuso una interacción abierta
   const isInteractivePromptFromRamitos = (text: string): boolean => {
     if (!text) return false;
