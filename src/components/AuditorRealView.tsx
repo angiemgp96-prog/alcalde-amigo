@@ -11,7 +11,8 @@ import {
   fetchTerritorySecopAudit,
   fetchPaaLast7Years,
   fetchPublicTenders,
-  fetchSecopAuditByYear
+  fetchSecopAuditByYear,
+  fetchPaaDetailItems
 } from '../services/openDataAudit';
 import { formatCOP } from '../utils/formatters';
 import {
@@ -981,30 +982,64 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             <button
               type="button"
               onClick={async () => {
-                const paaSource = paaData || (await fetchPaaLast7Years(activeTerritory));
-                if (!paaData) setPaaData(paaSource);
-                const contractsSource = auditResult || (await fetchTerritorySecopAudit(activeTerritory));
+                const [paaDetail, contractsSource] = await Promise.all([
+                  fetchPaaDetailItems(activeTerritory),
+                  auditResult ? Promise.resolve(auditResult) : fetchTerritorySecopAudit(activeTerritory)
+                ]);
                 if (!auditResult) setAuditResult(contractsSource);
 
-                const paaLines = (paaSource.items || []).map(i => `${i.anio} - ${i.descripcion.slice(0, 90)}; ${i.valorTotal}`).join('\n');
-                const contractLines = (contractsSource.contratos || []).map(c => `${c.objeto.slice(0, 90)}; ${c.valorContrato}`).join('\n');
+                const paaItems = paaDetail.items || [];
+                const contracts = contractsSource.contratos || [];
 
-                setCruceEneroText(paaLines);
-                setCruceCierreText(contractLines);
+                setCruceEneroText(paaItems.map(i => `${i.descripcion.slice(0, 90)}; ${i.valorTotal}`).join('\n'));
+                setCruceCierreText(contracts.map(c => `${c.objeto.slice(0, 90)}; ${c.valorContrato}`).join('\n'));
 
-                const relleno = (paaSource.items || []).map(i => ({
-                  nombre: `[PAA ${i.anio}] ${i.descripcion.slice(0, 80)}`,
-                  valorInicial: i.valorTotal,
-                  valorFinal: 0,
-                  diferencia: -i.valorTotal
-                }));
-                const traslados = (contractsSource.contratos || []).slice(0, 30).map(c => ({
-                  nombre: `[Contrato ${c.fechaFirma}] ${c.objeto.slice(0, 80)}`,
-                  valorInicial: 0,
-                  valorFinal: c.valorContrato,
-                  diferencia: c.valorContrato
-                }));
-                setCruceResult({ relleno, traslados, iguales: [] });
+                const getTokens = (txt: string) =>
+                  txt
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .split(/[^a-z0-9]+/)
+                    .filter(w => w.length >= 5);
+
+                const matchedContractIds = new Set<string>();
+                const relleno: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number }> = [];
+                const iguales: Array<{ nombre: string; valorInicial: number }> = [];
+
+                paaItems.forEach(item => {
+                  const itemTokens = getTokens(item.descripcion);
+                  const match = contracts.find(c => {
+                    const cTokens = new Set(getTokens(c.objeto));
+                    const overlap = itemTokens.filter(t => cTokens.has(t)).length;
+                    return overlap >= 2;
+                  });
+                  if (match) {
+                    matchedContractIds.add(match.idContrato);
+                    iguales.push({
+                      nombre: `[PAA ${item.anio}] ${item.descripcion.slice(0, 85)}`,
+                      valorInicial: item.valorTotal || match.valorContrato
+                    });
+                  } else {
+                    relleno.push({
+                      nombre: `[PAA ${item.anio}] ${item.descripcion.slice(0, 85)}`,
+                      valorInicial: item.valorTotal,
+                      valorFinal: 0,
+                      diferencia: -item.valorTotal
+                    });
+                  }
+                });
+
+                const traslados = contracts
+                  .filter(c => !matchedContractIds.has(c.idContrato))
+                  .slice(0, 50)
+                  .map(c => ({
+                    nombre: `[Contrato ${c.fechaFirma}] ${c.objeto.slice(0, 85)}`,
+                    valorInicial: 0,
+                    valorFinal: c.valorContrato,
+                    diferencia: c.valorContrato
+                  }));
+
+                setCruceResult({ relleno, traslados, iguales });
               }}
               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-2 shadow-sm cursor-pointer shrink-0"
             >

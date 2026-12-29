@@ -758,3 +758,51 @@ export async function fetchSecopAuditByYear(
     };
   }
 }
+
+
+/**
+ * Consulta el detalle ítem por ítem del Plan Anual de Adquisiciones en SECOP II (9sue-ezhx.json)
+ */
+export async function fetchPaaDetailItems(territory: TerritorySelection): Promise<{
+  items: PaaItem[];
+  error?: string;
+}> {
+  const baseUrl = 'https://www.datos.gov.co/resource/9sue-ezhx.json';
+  let url = '';
+  if (territory.scope === 'municipio') {
+    const qTerm = normalizeForSoql(territory.municipio);
+    url = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$limit=300`;
+  } else if (territory.scope === 'departamento') {
+    const qTerm = normalizeForSoql(territory.departamento);
+    url = `${baseUrl}?$q=${encodeURIComponent(qTerm)}&$limit=300`;
+  } else {
+    url = `${baseUrl}?$limit=300`;
+  }
+
+  try {
+    const res = await fetchWithRetry(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    if (!Array.isArray(rows)) throw new Error('Formato inesperado');
+
+    const items: PaaItem[] = rows.map((r: any, idx: number) => {
+      const desc = String(r.descripcion || r.nombre_del_proyecto || r.objeto || 'Sin descripción');
+      const fecha = String(r.fecha_estimada_de_inicio_de_proceso || r.fecha_de_publicacion || '');
+      const anioMatch = fecha.match(/\b(20\d{2})\b/);
+      return {
+        id: String(r.id_paa || r.codigo_unspsc || `PAA-DET-${idx}`),
+        anio: String(r.anno || (anioMatch ? anioMatch[1] : 'N/D')),
+        entidad: String(r.nombre_entidad || r.entidad || 'Entidad'),
+        descripcion: desc,
+        valorTotal: parseNumeric(r.valor_total_estimado || r.valor_estimado || r.valor_en_la_vigencia_actual),
+        modalidad: String(r.modalidad_de_seleccion || 'SECOP II PAA'),
+        fechaEstimada: fecha ? fecha.substring(0, 10) : 'N/D',
+        fuenteUrl: 'https://www.datos.gov.co/d/9sue-ezhx'
+      };
+    });
+
+    return { items };
+  } catch (err: any) {
+    return { items: [], error: err?.message || 'No se pudo consultar el detalle PAA (9sue-ezhx)' };
+  }
+}
