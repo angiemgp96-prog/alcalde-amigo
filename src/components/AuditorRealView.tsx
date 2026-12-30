@@ -458,6 +458,35 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             {actionPanel === 'resumen' && (() => {
               const temas = [
                 {
+                  id: 'top4',
+                  titulo: '🏢 Top Empresas / Fundaciones con Más Contratos',
+                  items: auditResult.topContratistas.slice(0, 4).map((tc, idx) => ({
+                    id: `top-${idx}`,
+                    severidad: 'alta' as const,
+                    titulo: tc.nombre,
+                    descripcion: `${tc.nombre}: ${tc.contratos} contratos por ${formatCOP(tc.montoTotal)}`,
+                    urlFuente: 'https://www.datos.gov.co/d/jbjy-vk9h'
+                  })),
+                  texto: () =>
+                    `En ${territoryLabel} estas son las empresas/fundaciones privadas que más contratos acumulan en SECOP II:\n` +
+                    auditResult.topContratistas.slice(0, 4).map((tc, i) => `${i + 1}. ${tc.nombre}: ${tc.contratos} contratos por ${formatCOP(tc.montoTotal)}`).join('\n') +
+                    `\nFuente: https://www.datos.gov.co/d/jbjy-vk9h`
+                },
+                {
+                  id: 'dnp-solucion',
+                  titulo: '📊 Gestión DNP + Recomendación Constructiva',
+                  items: [{ id: 'dnp-1', severidad: 'media' as const, titulo: 'DNP', descripcion: 'Recomendación' }],
+                  texto: () =>
+                    `En ${territoryLabel} hay ${formatCOP(auditResult.totalDineroEnAlertasCop)} en contratos con alertas (${auditResult.contratosConAlerta} alertas) y un ${auditResult.porcentajeEjecucionFinanciera !== null ? auditResult.porcentajeEjecucionFinanciera + '%' : 'bajo %'} de pago reportado. En vez de repetir contratos o dejar obras vencidas sin cerrar, recomendamos al Alcalde priorizar las metas atrasadas del Plan de Desarrollo (agua potable, vías terciarias y agro) para mejorar la calificación ante el DNP (TerriData: https://terridata.dnp.gov.co/).`
+                },
+                {
+                  id: 'renta-2013',
+                  titulo: '⚖️ Declaración de Renta del Alcalde (Ley 2013/2019)',
+                  items: [{ id: 'renta-1', severidad: 'info' as const, titulo: 'Ley 2013', descripcion: 'Verificar' }],
+                  texto: () =>
+                    `Por la Ley 2013 de 2019, todo alcalde debe publicar cada año su declaración de bienes, rentas y conflictos de interés. Su omisión puede constituir falta disciplinaria grave o gravísima. Puedes verificar el cumplimiento de ${territoryLabel} directamente en Función Pública: https://www.funcionpublica.gov.co/fdci`
+                },
+                {
                   id: 'overpay',
                   titulo: '🚨 Sobrepagos Reales (> $10.000)',
                   items: auditResult.alertas.filter(a => a.id.startsWith('overpay-')),
@@ -538,6 +567,26 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
 
             {actionPanel === 'videos' && (() => {
               const videoTemas = [
+                {
+                  id: 'v-top4',
+                  titulo: '🎥 Video: Las Empresas que Más Contratan',
+                  items: auditResult.topContratistas.slice(0, 4).map((tc, idx) => ({
+                    id: `vtop-${idx}`,
+                    severidad: 'alta' as const,
+                    titulo: tc.nombre,
+                    descripcion: `${tc.nombre}: ${tc.contratos} contratos`,
+                    urlFuente: 'https://www.datos.gov.co/d/jbjy-vk9h'
+                  })),
+                  guion: () =>
+                    `Gancho (0-3s): "¿Quiénes se están llevando más contratos en ${territoryLabel}?"\nCuerpo: "Revisamos SECOP II y el Top de contratistas privados es: ${auditResult.topContratistas.slice(0, 3).map(tc => `${tc.nombre} (${tc.contratos} contratos por ${formatCOP(tc.montoTotal)})`).join(', ')}."\nCierre: "Datos 100% públicos. ¿Crees que hay pluralidad?"`
+                },
+                {
+                  id: 'v-dnp',
+                  titulo: '🎥 Video: Crítica + Solución (DNP y Metas)',
+                  items: [{ id: 'vdnp-1', severidad: 'media' as const, titulo: 'DNP', descripcion: 'DNP' }],
+                  guion: () =>
+                    `Gancho (0-3s): "¿Por qué el municipio tiene baja calificación en el DNP y metas atrasadas?"\nCuerpo: "En ${territoryLabel} vemos ${formatCOP(auditResult.totalDineroEnAlertasCop)} en contratos con alertas. Si esos recursos se reorientan a agua, vías y metas del Plan de Desarrollo, la gestión cambia."\nCierre: "Criticar con datos y proponer soluciones es construir municipio."`
+                },
                 {
                   id: 'v-conc',
                   titulo: '🎥 Video: Concentración de Contratos',
@@ -648,6 +697,77 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                 {auditResult.contratosConAlerta}
               </div>
               <span className="text-[11px] text-slate-500">Adiciones, vencidos o concentración</span>
+            </div>
+          </div>
+
+          {/* GRÁFICA VISUAL: TOP 4 EMPRESAS / FUNDACIONES PRIVADAS + LEY 2013 & DNP */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 className="text-sm font-black text-slate-900">🏢 Top 4 Empresas / Fundaciones con Más Contratos</h3>
+                <span className="text-[10px] font-bold text-slate-500">Solo privados (SECOP II)</span>
+              </div>
+              {auditResult.topContratistas.length === 0 ? (
+                <p className="text-xs text-slate-500">Sin contratistas privados recurrentes en esta muestra.</p>
+              ) : (() => {
+                const top4 = auditResult.topContratistas.slice(0, 4);
+                const maxMonto = Math.max(...top4.map(x => x.montoTotal), 1);
+                return (
+                  <div className="space-y-2.5">
+                    {top4.map((tc, i) => (
+                      <div key={i} className="space-y-1 text-xs">
+                        <div className="flex justify-between font-bold text-slate-800 gap-2">
+                          <span className="truncate">{i + 1}. {tc.nombre}</span>
+                          <span className="font-mono text-emerald-700 shrink-0">{tc.contratos} contr. • {formatCOP(tc.montoTotal)}</span>
+                        </div>
+                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full"
+                            style={{ width: `${Math.max(8, Math.round((tc.montoTotal / maxMonto) * 100))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 className="text-sm font-black text-slate-900">⚖️ Declaración de Renta (Ley 2013) & Desempeño DNP</h3>
+                <span className="text-[10px] font-bold text-emerald-700">Verificación Oficial</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <a
+                  href="https://www.funcionpublica.gov.co/fdci"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 space-y-1 block"
+                >
+                  <div className="font-black text-slate-900 flex items-center justify-between">
+                    <span>📄 Renta Alcalde</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-emerald-600" />
+                  </div>
+                  <p className="text-[11px] text-slate-600">
+                    Verifica en Función Pública si subió su declaración anual (Ley 2013/2019).
+                  </p>
+                </a>
+                <a
+                  href="https://terridata.dnp.gov.co/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 space-y-1 block"
+                >
+                  <div className="font-black text-slate-900 flex items-center justify-between">
+                    <span>📊 Calificación DNP</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-emerald-600" />
+                  </div>
+                  <p className="text-[11px] text-slate-600">
+                    Revisa el ranking MDM y cumplimiento de metas en TerriData DNP.
+                  </p>
+                </a>
+              </div>
             </div>
           </div>
 

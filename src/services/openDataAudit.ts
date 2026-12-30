@@ -285,7 +285,8 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
 
     const topContratistas = Array.from(contractorMap.entries())
       .map(([nombre, data]) => ({ nombre, ...data }))
-      .sort((a, b) => b.montoTotal - a.montoTotal)
+      .filter(tc => tc.nombre !== 'No especificado' && !isPublicOrCommunityEntity(tc.nombre))
+      .sort((a, b) => b.contratos - a.contratos || b.montoTotal - a.montoTotal)
       .slice(0, 5);
 
     // Detector determinista de alertas ("qué está raro o embolatado") ordenado de mayor a menor gravedad
