@@ -799,27 +799,55 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
               `==================================================\n\n` +
               cList.map((c, idx) => `${idx + 1}. [${getIrregularidad(c).label}] [${c.fechaFirma} -> ${c.fechaFin}] ${formatCOP(c.valorContrato)} (${c.modalidad}) | Estado: ${c.estado} | Objeto: ${c.objeto} | Link: ${c.urlProceso}`).join('\n');
 
-            const handleDownloadCsv = () => {
-              const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-              const headers = ['Fecha Firma', 'Fecha Fin', 'Valor COP', 'Modalidad', 'Estado', 'Irregularidad / Alerta', 'Objeto', 'Link SECOP'];
-              const rows = cList.map(c => [
-                esc(c.fechaFirma),
-                esc(c.fechaFin),
-                c.valorContrato,
-                esc(c.modalidad),
-                esc(c.estado),
-                esc(getIrregularidad(c).label),
-                esc(c.objeto),
-                esc(c.urlProceso)
-              ].join(';'));
-              const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
-              const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `Pruebas_${selectedContractor.replace(/[^a-zA-Z0-9]/g, '_')}.csv`;
-              a.click();
-              URL.revokeObjectURL(url);
+            const handleDownloadPdf = () => {
+              const w = window.open('', '_blank', 'width=1000,height=800');
+              if (!w) {
+                alert('Permite las ventanas emergentes para generar el PDF.');
+                return;
+              }
+              const rowsHtml = cList.map((c, idx) => {
+                const irr = getIrregularidad(c).label;
+                const isAlert = irr !== 'Sin alerta automática';
+                return `<tr>
+                  <td>${idx + 1}</td>
+                  <td><strong>${c.fechaFirma}</strong><br/><span style="color:#64748b">Fin: ${c.fechaFin}</span></td>
+                  <td>${c.objeto}</td>
+                  <td>${c.modalidad}<br/><span style="color:#64748b">${c.estado}</span></td>
+                  <td style="text-align:right;font-weight:700;white-space:nowrap">${formatCOP(c.valorContrato)}</td>
+                  <td><span class="${isAlert ? 'badge-red' : 'badge-gray'}">${irr}</span></td>
+                  <td><a href="${c.urlProceso}" target="_blank">Ver SECOP</a></td>
+                </tr>`;
+              }).join('');
+
+              w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Reporte_Auditoria_${selectedContractor}</title>
+                <style>
+                  body{font-family:Arial,sans-serif;color:#0f172a;padding:24px;font-size:11px}
+                  h1{font-size:18px;margin:0 0 4px}
+                  .sub{color:#475569;margin-bottom:16px}
+                  .summary{display:flex;gap:16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:16px}
+                  .stat{flex:1}
+                  .stat-label{font-size:10px;color:#64748b;text-transform:uppercase;font-weight:700}
+                  .stat-val{font-size:15px;font-weight:800;color:#0f172a}
+                  table{width:100%;border-collapse:collapse;font-size:10px}
+                  th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;vertical-align:top}
+                  th{background:#0f172a;color:#fff;font-weight:700}
+                  .badge-red{background:#fee2e2;color:#991b1b;padding:2px 6px;border-radius:4px;font-weight:700;display:inline-block}
+                  .badge-gray{background:#f1f5f9;color:#475569;padding:2px 6px;border-radius:4px;display:inline-block}
+                  @media print{body{padding:0}}
+                </style></head><body>
+                <h1>Reporte de Auditoría y Pruebas: ${selectedContractor}</h1>
+                <div class="sub">${territoryLabel} • Fuente oficial: Datos Abiertos Colombia (SECOP II) • Generado: ${new Date().toLocaleString('es-CO')}</div>
+                <div class="summary">
+                  <div class="stat"><div class="stat-label">Total Contratos</div><div class="stat-val">${cList.length}</div></div>
+                  <div class="stat"><div class="stat-label">Monto Acumulado</div><div class="stat-val">${formatCOP(totalMonto)}</div></div>
+                  <div class="stat"><div class="stat-label">Mínima Cuantía</div><div class="stat-val">${minimaList.length}</div></div>
+                  <div class="stat"><div class="stat-label">Vencidos sin Cerrar</div><div class="stat-val" style="color:#b91c1c">${vencidosList.length}</div></div>
+                </div>
+                <table><thead><tr><th>#</th><th>Fechas</th><th>Objeto del Contrato</th><th>Modalidad / Estado</th><th>Valor</th><th>Irregularidad / Alerta</th><th>SECOP</th></tr></thead>
+                <tbody>${rowsHtml}</tbody></table>
+                <script>setTimeout(()=>{window.print();},400);</script>
+                </body></html>`);
+              w.document.close();
             };
 
             return (
@@ -836,10 +864,10 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleDownloadCsv}
+                      onClick={handleDownloadPdf}
                       className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer"
                     >
-                      📥 Descargar Excel (.csv)
+                      📄 Descargar Reporte PDF
                     </button>
                     <button
                       type="button"
