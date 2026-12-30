@@ -225,6 +225,7 @@ export function App() {
           <ControlCiudadanoView
             activeTerritory={activeTerritory}
             cachedAudit={cachedAudit}
+            canExportReports={isSecretAdminUnlocked}
           />
         )}
 

@@ -5,11 +5,13 @@ import { Scale, ShieldCheck, FileText, ExternalLink, Copy, Check, Landmark, User
 interface ControlCiudadanoViewProps {
   activeTerritory: TerritorySelection;
   cachedAudit: TerritoryAuditResult | null;
+  canExportReports?: boolean;
 }
 
 export const ControlCiudadanoView: React.FC<ControlCiudadanoViewProps> = ({
   activeTerritory,
-  cachedAudit
+  cachedAudit,
+  canExportReports = false
 }) => {
   const [copied, setCopied] = useState(false);
 
@@ -162,14 +164,31 @@ Atentamente,
               Cópialo y radícalo en la ventanilla o correo oficial de la alcaldía (tienen 10 días hábiles para responder documentos públicos).
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleCopyPetition}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-2 shadow-sm cursor-pointer"
-          >
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            <span>{copied ? 'Copiado' : 'Copiar Derecho de Petición'}</span>
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {canExportReports && (
+              <button
+                type="button"
+                onClick={() => {
+                  const p = `REDACTA UN DERECHO DE PETICIÓN A LA MEDIDA EN ANTIGRAVITY (Ley 1712/2014 y Art. 23 Constitución) PARA ${territoryName}:\n` +
+                    (cachedAudit ? `Total Contratos: ${cachedAudit.totalContratos} | Dinero en Alertas: $${cachedAudit.totalDineroEnAlertasCop.toLocaleString('es-CO')} (${cachedAudit.contratosConAlerta} alertas).\nPrincipales alertas:\n${cachedAudit.alertas.slice(0, 10).map((a, i) => `${i + 1}. ${a.titulo}: ${a.descripcion} (${a.urlFuente || ''})`).join('\n')}` : 'Sin auditoría cargada aún.');
+                  navigator.clipboard.writeText(p);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2500);
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer"
+              >
+                ⚖️ Exportar Prompt Petición a Medida (0777)
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleCopyPetition}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              <span>{copied ? 'Copiado' : 'Copiar Derecho de Petición'}</span>
+            </button>
+          </div>
         </div>
 
         <pre className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs text-slate-800 whitespace-pre-wrap font-sans leading-relaxed">

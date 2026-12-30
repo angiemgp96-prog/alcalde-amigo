@@ -861,12 +861,15 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             const minimaList = cList.filter(c => c.modalidad.toLowerCase().includes('mínima') || c.modalidad.toLowerCase().includes('minima'));
 
             const exportTable =
-              `REPORTE DE PRUEBAS PARA DENUNCIA - ${selectedContractor} (${territoryLabel})\n` +
-              `==================================================\n` +
+              `ACTÚA COMO ABOGADO SENIOR EXPERTO EN CONTRATACIÓN ESTATAL EN COLOMBIA.\n` +
+              `Con base EXCLUSIVAMENTE en los siguientes datos reales de SECOP II (no inventes cifras ni hechos), redacta DOS documentos listos para radicar:\n` +
+              `1) QUEJA DISCIPLINARIA dirigida a la PROCURADURÍA GENERAL DE LA NACIÓN contra el Supervisor de cada contrato vencido sin cerrar (citando Ley 1474/2011 Arts. 83-84, Ley 1952/2019 y Ley 1150/2007 Art. 11, y la afectación a los indicadores de gestión contractual).\n` +
+              `2) DENUNCIA FISCAL dirigida a la CONTRALORÍA DE CUNDINAMARCA por presunto riesgo/detrimento patrimonial y posible fraccionamiento (Ley 610/2000, Art. 267/272 Constitución).\n\n` +
+              `CONTRATISTA: ${selectedContractor} (${territoryLabel})\n` +
               `• Total Contratos: ${cList.length} por ${formatCOP(totalMonto)}\n` +
-              `• Contratos de Mínima Cuantía: ${minimaList.length} (revisar posible fraccionamiento)\n` +
-              `• Contratos Vencidos sin Cerrar: ${vencidosList.length} por ${formatCOP(vencidosList.reduce((a, b) => a + b.valorContrato, 0))}\n` +
-              `==================================================\n\n` +
+              `• Contratos de Mínima Cuantía: ${minimaList.length}\n` +
+              `• Contratos Vencidos sin Cerrar: ${vencidosList.length} por ${formatCOP(vencidosList.reduce((a, b) => a + b.valorContrato, 0))}\n\n` +
+              `DETALLE DE CONTRATOS Y PRUEBAS OFICIALES:\n` +
               cList.map((c, idx) => `${idx + 1}. [${getIrregularidad(c).label}] [${c.fechaFirma} -> ${c.fechaFin}] ${formatCOP(c.valorContrato)} (${c.modalidad}) | Estado: ${c.estado} | Objeto: ${c.objeto} | Link: ${c.urlProceso}`).join('\n');
 
             const handleDownloadPdf = () => {
@@ -950,7 +953,7 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                           }}
                           className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
                         >
-                          {contractorCopied ? '✓ Reporte Copiado' : '📋 Copiar Reporte para Denuncia'}
+                          {contractorCopied ? '✓ Prompt Copiado para Antigravity' : '⚖️ Exportar Prompt Denuncia (Procuraduría y Contraloría)'}
                         </button>
                       </>
                     )}
@@ -1355,13 +1358,27 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                     <h4 className="text-sm font-black text-slate-900">
                       🔎 Profundización Año {selectedPaaYear}: Planeado vs. Contratado & Alertas por Gravedad
                     </h4>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPaaYear(null)}
-                      className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
-                    >
-                      ✕ Cerrar año
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {canExportReports && paaYearAudit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const p = `AUDITA ESTE AÑO EN ANTIGRAVITY (NO INVENTAR CIFRAS):\nTerritorio: ${territoryLabel} | Año: ${selectedPaaYear}\nContratado SECOP II: ${formatCOP(paaYearAudit.totalContratadoCop)} (${paaYearAudit.totalContratos} contratos)\nPagado Reportado: ${paaYearAudit.totalPagadoCop !== null ? formatCOP(paaYearAudit.totalPagadoCop) : 'No reportado'}\nDinero en Alertas: ${formatCOP(paaYearAudit.totalDineroEnAlertasCop)}\n\nAlertas:\n${paaYearAudit.alertas.slice(0, 15).map((a, i) => `${i + 1}. [${a.titulo}] ${a.descripcion} | ${a.urlFuente || ''}`).join('\n')}`;
+                            navigator.clipboard.writeText(p);
+                          }}
+                          className="px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          🔍 Exportar Prompt Auditoría Año {selectedPaaYear}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPaaYear(null)}
+                        className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        ✕ Cerrar año
+                      </button>
+                    </div>
                   </div>
 
                   {loadingPaaYear ? (
@@ -1853,14 +1870,14 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          const summary = `INFORME CRUCE PAA - ${territoryLabel}\n• Sin ejecutar ("Relleno"): ${cruceResult.relleno.length} ítems (${formatCOP(totalRelleno)})\n• Contratados fuera del PAA / Nuevos: ${cruceResult.traslados.length} contratos (${formatCOP(totalTraslados)})\n• Ejecutados tal cual: ${cruceResult.iguales.length} ítems (${formatCOP(totalIguales)})\n\nRedirección por Sector:\n${sectorStats.map(s => `- ${s.sector}: ${formatCOP(s.monto)} (${s.pct}%)`).join('\n')}`;
+                          const summary = `ANALIZA ESTE CRUCE PAA EN ANTIGRAVITY (NO INVENTAR CIFRAS) - ${territoryLabel}:\n• Sin ejecutar ("Relleno"): ${cruceResult.relleno.length} ítems (${formatCOP(totalRelleno)})\n• Contratados fuera del PAA / Nuevos: ${cruceResult.traslados.length} contratos (${formatCOP(totalTraslados)})\n• Ejecutados tal cual: ${cruceResult.iguales.length} ítems (${formatCOP(totalIguales)})\n\nRedirección por Sector:\n${sectorStats.map(s => `- ${s.sector}: ${formatCOP(s.monto)} (${s.pct}%)`).join('\n')}\n\nRedacta un análisis político-técnico claro y un Derecho de Petición preguntando por estos traslados.`;
                           navigator.clipboard.writeText(summary);
                           setCruceCopied(true);
                           setTimeout(() => setCruceCopied(false), 2500);
                         }}
                         className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shrink-0"
                       >
-                        {cruceCopied ? '✓ Resumen Copiado' : '📋 Copiar Resumen para Veeduría'}
+                        {cruceCopied ? '✓ Prompt Copiado' : '⚖️ Exportar Prompt Análisis de Traslados'}
                       </button>
                     </div>
                   )}
