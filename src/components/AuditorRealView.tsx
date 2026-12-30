@@ -862,7 +862,7 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
 
             const exportTable =
               `ACTÚA COMO ABOGADO SENIOR EXPERTO EN CONTRATACIÓN ESTATAL EN COLOMBIA.\n` +
-              `Con base EXCLUSIVAMENTE en los siguientes datos reales de SECOP II (no inventes cifras ni hechos), redacta DOS documentos listos para radicar:\n` +
+              `Con base EXCLUSIVAMENTE en los siguientes datos reales de SECOP II (no inventes cifras ni hechos), redacta DOS documentos listos para radicar y descargar en PDF:\n` +
               `1) QUEJA DISCIPLINARIA dirigida a la PROCURADURÍA GENERAL DE LA NACIÓN contra el Supervisor de cada contrato vencido sin cerrar (citando Ley 1474/2011 Arts. 83-84, Ley 1952/2019 y Ley 1150/2007 Art. 11, y la afectación a los indicadores de gestión contractual).\n` +
               `2) DENUNCIA FISCAL dirigida a la CONTRALORÍA DE CUNDINAMARCA por presunto riesgo/detrimento patrimonial y posible fraccionamiento (Ley 610/2000, Art. 267/272 Constitución).\n\n` +
               `CONTRATISTA: ${selectedContractor} (${territoryLabel})\n` +
@@ -870,7 +870,7 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
               `• Contratos de Mínima Cuantía: ${minimaList.length}\n` +
               `• Contratos Vencidos sin Cerrar: ${vencidosList.length} por ${formatCOP(vencidosList.reduce((a, b) => a + b.valorContrato, 0))}\n\n` +
               `DETALLE DE CONTRATOS Y PRUEBAS OFICIALES:\n` +
-              cList.map((c, idx) => `${idx + 1}. [${getIrregularidad(c).label}] [${c.fechaFirma} -> ${c.fechaFin}] ${formatCOP(c.valorContrato)} (${c.modalidad}) | Estado: ${c.estado} | Objeto: ${c.objeto} | Link: ${c.urlProceso}`).join('\n');
+              cList.map((c, idx) => `${idx + 1}. [${getIrregularidad(c).label}] [${c.fechaFirma} -> ${c.fechaFin}] ${formatCOP(c.valorContrato)} (${c.modalidad}) | Estado: ${c.estado} | Supervisor: ${c.supervisor || 'No reportado en SECOP II'} | Objeto: ${c.objeto} | Link: ${c.urlProceso}`).join('\n');
 
             const handleDownloadPdf = () => {
               const w = window.open('', '_blank', 'width=1000,height=800');
@@ -884,7 +884,7 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                 return `<tr>
                   <td>${idx + 1}</td>
                   <td><strong>${c.fechaFirma}</strong><br/><span style="color:#64748b">Fin: ${c.fechaFin}</span></td>
-                  <td>${c.objeto}</td>
+                  <td>${c.objeto}<br/><span style="color:#475569"><strong>Supervisor:</strong> ${c.supervisor || 'No reportado'}</span></td>
                   <td>${c.modalidad}<br/><span style="color:#64748b">${c.estado}</span></td>
                   <td style="text-align:right;font-weight:700;white-space:nowrap">${formatCOP(c.valorContrato)}</td>
                   <td><span class="${isAlert ? 'badge-red' : 'badge-gray'}">${irr}</span></td>

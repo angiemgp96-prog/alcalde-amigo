@@ -30,6 +30,7 @@ export interface SecopContract {
   fechaFin: string;
   contratista: string;
   documentoContratista: string;
+  supervisor?: string;
   urlProceso: string;
   esAdicionOReajuste: boolean;
 }
@@ -246,6 +247,7 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
         fechaFin: r.fecha_de_fin_del_contrato ? String(r.fecha_de_fin_del_contrato).substring(0, 10) : 'Sin fecha',
         contratista: String(r.proveedor_adjudicado || 'No especificado'),
         documentoContratista: String(r.documento_proveedor || ''),
+        supervisor: String(r.nombre_supervisor || 'No reportado en SECOP II'),
         urlProceso: typeof urlRaw === 'string' && urlRaw.startsWith('http')
           ? urlRaw
           : `https://www.datos.gov.co/d/jbjy-vk9h`,
@@ -629,6 +631,7 @@ export async function fetchSecopAuditByYear(
         fechaFin: r.fecha_de_fin_del_contrato ? String(r.fecha_de_fin_del_contrato).substring(0, 10) : 'Sin fecha',
         contratista: String(r.proveedor_adjudicado || 'No especificado'),
         documentoContratista: String(r.documento_proveedor || ''),
+        supervisor: String(r.nombre_supervisor || 'No reportado en SECOP II'),
         urlProceso: typeof urlRaw === 'string' && urlRaw.startsWith('http')
           ? urlRaw
           : `https://www.datos.gov.co/d/jbjy-vk9h`,
