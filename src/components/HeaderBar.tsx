@@ -149,19 +149,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <span>Bot</span>
               </button>
 
-              {isSecretAdminUnlocked && (
-                <button
-                  onClick={() => setActiveTab('radiografia')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                    ['radiografia', 'politicas', 'mga', 'speech', 'territorio', 'gira', 'veredas'].includes(activeTab)
-                      ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg border border-cyan-400/40'
-                      : 'bg-slate-900/80 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800'
-                  }`}
-                >
-                  <span>🏛️</span>
-                  <span>Centro de Mando</span>
-                </button>
-              )}
+              <button
+                onClick={() => setActiveTab('radiografia')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  ['radiografia', 'politicas', 'mga', 'speech', 'territorio', 'gira', 'veredas'].includes(activeTab)
+                    ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg border border-cyan-400/40'
+                    : 'bg-slate-900/80 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800'
+                }`}
+              >
+                <span>🏛️</span>
+                <span>Centro de Mando</span>
+              </button>
             </div>
 
             {/* BOTÓN PROTAGONISTA APARTE EN EL EXTREMO DERECHO */}

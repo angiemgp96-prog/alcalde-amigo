@@ -294,8 +294,8 @@ export async function fetchTerritorySecopAudit(territory: TerritorySelection): P
     const todayIso = new Date(todayMs).toISOString().substring(0, 10);
 
     contratos.forEach(c => {
-      // 1. GRAVE: Sobrepago detectado (pagado > contratado)
-      if (c.valorPagado !== null && c.valorContrato > 0 && c.valorPagado > c.valorContrato) {
+      // 1. GRAVE: Sobrepago detectado (pagado > contratado + $10.000 para evitar falsas alarmas de centavos)
+      if (c.valorPagado !== null && c.valorContrato > 0 && c.valorPagado > c.valorContrato + 10000) {
         alertasScored.push({
           score: 100,
           alert: {

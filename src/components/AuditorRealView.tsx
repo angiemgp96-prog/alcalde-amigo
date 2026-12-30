@@ -411,15 +411,22 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const topAlerts = auditResult.alertas.slice(0, 8).map((a, i) => `${i + 1}. [${a.titulo}] ${a.descripcion} | Fuente: ${a.urlFuente || 'datos.gov.co'}`).join('\n');
-                    const payload = `VERIFICAR ESTOS DATOS EN ANTIGRAVITY (NO INVENTAR CIFRAS):\nTerritorio: ${territoryLabel}\nFecha consulta: ${auditResult.fechaConsulta}\nFuente: ${auditResult.fuenteOficial}\nTotal Contratos: ${auditResult.totalContratos}\nMonto Contratado: ${formatCOP(auditResult.totalContratadoCop)}\nPagado Reportado: ${auditResult.totalPagadoCop !== null ? formatCOP(auditResult.totalPagadoCop) : 'No reportado'}\nDinero en Alertas: ${formatCOP(auditResult.totalDineroEnAlertasCop)} (${auditResult.contratosConAlerta} alertas)\n\nPrincipales Alertas:\n${topAlerts}`;
+                    const topAlerts = auditResult.alertas.slice(0, 15).map((a, i) => `${i + 1}. [${a.titulo}] ${a.descripcion} | Fuente: ${a.urlFuente || 'datos.gov.co'}`).join('\n');
+                    const paaSummary = paaData?.resumenPorAnio?.length
+                      ? paaData.resumenPorAnio.map(y => `- ${y.anio}: ${formatCOP(y.totalPlaneadoCop)} (${y.cantidad} ítems)`).join('\n')
+                      : 'PAA aún no cargado en memoria';
+                    const tendersSummary = tendersData?.tenders?.length
+                      ? `${tendersData.tenders.length} licitaciones públicas cargadas`
+                      : 'Licitaciones aún no cargadas en memoria';
+
+                    const payload = `VERIFICAR PAQUETE GLOBAL EN ANTIGRAVITY (NO INVENTAR CIFRAS):\nTerritorio: ${territoryLabel}\nFecha consulta: ${auditResult.fechaConsulta}\nFuente: ${auditResult.fuenteOficial}\nTotal Contratos: ${auditResult.totalContratos}\nMonto Contratado: ${formatCOP(auditResult.totalContratadoCop)}\nPagado Reportado: ${auditResult.totalPagadoCop !== null ? formatCOP(auditResult.totalPagadoCop) : 'No reportado'}\nDinero en Alertas: ${formatCOP(auditResult.totalDineroEnAlertasCop)} (${auditResult.contratosConAlerta} alertas)\n\n--- PAA ÚLTIMOS 7 AÑOS ---\n${paaSummary}\n\n--- LICITACIONES PÚBLICAS ---\n${tendersSummary}\n\n--- PRINCIPALES ALERTAS ---\n${topAlerts}`;
                     navigator.clipboard.writeText(payload);
                     setVerifyCopied(true);
                     setTimeout(() => setVerifyCopied(false), 2500);
                   }}
                   className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer"
                 >
-                  {verifyCopied ? '✓ Copiado para Antigravity' : '🔍 Exportar para Verificar'}
+                  {verifyCopied ? '✓ Paquete Global Copiado' : '🔍 Exportar Todo para Verificar'}
                 </button>
 
                 <button
@@ -449,50 +456,156 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             </div>
 
             {actionPanel === 'resumen' && (() => {
-              const topAlert = auditResult.alertas[0];
-              const resumenTxt = `¡Hola! Te cuento de forma clara lo que encontramos revisando las cuentas oficiales de ${territoryLabel} en SECOP II:\n\n1. ¿Qué está pasando?\nEn el periodo actual se han registrado ${auditResult.totalContratos} contratos por ${formatCOP(auditResult.totalContratadoCop)}, de los cuales ${formatCOP(auditResult.totalDineroEnAlertasCop)} están en contratos con alertas (${auditResult.contratosConAlerta} alertas en total).${topAlert ? `\nEl caso más llamativo: ${topAlert.titulo} — ${topAlert.descripcion} (Verificable aquí: ${topAlert.urlFuente})` : ''}\n\n2. ¿Por qué importa?\nCuando hay contratos vencidos sin cerrar o contratación directa a privados de alto monto, se frena la solución real en las veredas y se pierde control sobre el dinero público.\n\n3. La oportunidad y el camino para mejorar:\nCon estos datos reales ya podemos exigir cuentas formales mediante Derecho de Petición (Ley 1712 de 2014) y activar veeduría ciudadana (Ley 850 de 2003) para que la plata se ejecute en lo que la comunidad realmente necesita.`;
+              const temas = [
+                {
+                  id: 'overpay',
+                  titulo: '🚨 Sobrepagos Reales (> $10.000)',
+                  items: auditResult.alertas.filter(a => a.id.startsWith('overpay-')),
+                  texto: (items: typeof auditResult.alertas) =>
+                    `En ${territoryLabel} detectamos ${items.length} contrato(s) donde lo pagado supera el valor del contrato por más de $10.000 COP. Ejemplo: ${items[0].descripcion} (Fuente: ${items[0].urlFuente}). Camino legal: exigir aclaración financiera bajo Ley 1712/2014.`
+                },
+                {
+                  id: 'conc',
+                  titulo: '🚨 Concentración de Contratación',
+                  items: auditResult.alertas.filter(a => a.id.startsWith('conc-')),
+                  texto: (items: typeof auditResult.alertas) =>
+                    `En ${territoryLabel} encontramos ${items.length} contratista(s) privados acumulando múltiples contratos seguidos. Ejemplo: ${items[0].descripcion} (Fuente: ${items[0].urlFuente}). Oportunidad: revisar pluralidad de oferentes en SECOP II.`
+                },
+                {
+                  id: 'direct',
+                  titulo: '🚨 Contratación Directa ("a dedo") >= $50M a Privados',
+                  items: auditResult.alertas.filter(a => a.id.startsWith('direct-')),
+                  texto: (items: typeof auditResult.alertas) =>
+                    `Se asignaron ${items.length} contratos directos de alto monto a particulares sin licitación abierta. Ejemplo: ${items[0].descripcion} (Fuente: ${items[0].urlFuente}). Camino: solicitar justificación técnica bajo Ley 850/2003.`
+                },
+                {
+                  id: 'venc',
+                  titulo: '🚨 Contratos Vencidos (> 30 días) sin Cerrar',
+                  items: auditResult.alertas.filter(a => a.id.startsWith('venc-') && a.severidad === 'alta'),
+                  texto: (items: typeof auditResult.alertas) =>
+                    `Hay ${items.length} contratos en ${territoryLabel} que llevan más de 30 días vencidos y siguen figurando "En ejecución". Ejemplo: ${items[0].descripcion} (Fuente: ${items[0].urlFuente}). Oportunidad: exigir actas de entrega o liquidación.`
+                },
+                {
+                  id: 'add',
+                  titulo: '🟡 Adiciones y Prórrogas',
+                  items: auditResult.alertas.filter(a => a.id.startsWith('add-')),
+                  texto: (items: typeof auditResult.alertas) =>
+                    `Se registraron ${items.length} contratos con adiciones o prórrogas. Ejemplo: ${items[0].descripcion} (Fuente: ${items[0].urlFuente}).`
+                }
+              ].filter(t => t.items.length > 0);
+
+              const allText = `RESUMEN CONVERSACIONAL POR TEMAS (${territoryLabel}):\n\n` + temas.map(t => `${t.titulo}:\n${t.texto(t.items)}`).join('\n\n');
+
               return (
-                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-emerald-900">💬 Resumen Conversacional (Listo para WhatsApp)</span>
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-black text-emerald-900">💬 Resumen Conversacional por Gravedad ({temas.length} temas)</span>
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard.writeText(resumenTxt);
+                        navigator.clipboard.writeText(allText);
                         setPanelCopied(true);
                         setTimeout(() => setPanelCopied(false), 2000);
                       }}
                       className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
                     >
-                      {panelCopied ? '✓ Copiado' : 'Copiar Mensaje'}
+                      {panelCopied ? '✓ Todo Copiado' : '📋 Copiar Todo'}
                     </button>
                   </div>
-                  <pre className="text-xs text-slate-800 whitespace-pre-wrap font-sans leading-relaxed">{resumenTxt}</pre>
+                  <div className="space-y-2">
+                    {temas.map(t => {
+                      const txt = t.texto(t.items);
+                      return (
+                        <div key={t.id} className="bg-white p-3 rounded-xl border border-emerald-100 text-xs space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-black text-slate-900">{t.titulo}</span>
+                            <button
+                              type="button"
+                              onClick={() => navigator.clipboard.writeText(`${t.titulo}\n${txt}`)}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px] border border-emerald-200 cursor-pointer"
+                            >
+                              Copiar este tema
+                            </button>
+                          </div>
+                          <p className="text-slate-700 leading-relaxed">{txt}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })()}
 
             {actionPanel === 'videos' && (() => {
-              const vencidos = auditResult.alertas.filter(a => a.id.startsWith('venc-') && a.severidad === 'alta');
-              const directos = auditResult.alertas.filter(a => a.id.startsWith('direct-'));
-              const videosTxt = `IDEAS DE VIDEOS CORTOS CON DATOS REALES (${territoryLabel}):\n\n🎥 VIDEO 1 (El dato que nadie te cuenta):\n• Gancho (0-3s): "¿Sabías que en ${territoryLabel} hay ${formatCOP(auditResult.totalDineroEnAlertasCop)} en contratos con alertas oficiales?"\n• Cuerpo (3-25s): "Revisamos SECOP II y encontramos ${auditResult.contratosConAlerta} alertas reales, entre ellas ${vencidos.length} contratos vencidos hace más de 30 días que siguen figurando en ejecución."\n• Cierre: "Los datos son públicos y verificables. ¿Qué obra falta en tu vereda? Escríbela aquí."\n\n🎥 VIDEO 2 (¿A dedo o por concurso?):\n• Gancho (0-3s): "En ${territoryLabel} encontramos ${directos.length} contratos directos a privados de más de 50 millones."\n• Cuerpo (3-25s): ${directos[0] ? `"Por ejemplo: ${directos[0].descripcion}"` : `"Revisando la contratación directa vs. licitaciones abiertas en SECOP II."`}\n• Cierre: "La transparencia empieza cuando la gente pregunta. Comparte este video."`;
+              const videoTemas = [
+                {
+                  id: 'v-conc',
+                  titulo: '🎥 Video: Concentración de Contratos',
+                  items: auditResult.alertas.filter(a => a.id.startsWith('conc-')),
+                  guion: (items: typeof auditResult.alertas) =>
+                    `Gancho (0-3s): "¿Sabías que en ${territoryLabel} un solo contratista privado se llevó decenas de contratos?"\nCuerpo: "${items[0].descripcion}"\nCierre: "Los datos son públicos en SECOP II. ¿Crees que hay igualdad de oportunidades?"`
+                },
+                {
+                  id: 'v-venc',
+                  titulo: '🎥 Video: Contratos Vencidos sin Cerrar',
+                  items: auditResult.alertas.filter(a => a.id.startsWith('venc-') && a.severidad === 'alta'),
+                  guion: (items: typeof auditResult.alertas) =>
+                    `Gancho (0-3s): "En ${territoryLabel} hay ${items.length} contratos vencidos hace meses que siguen figurando en ejecución."\nCuerpo: "Por ejemplo: ${items[0].descripcion}"\nCierre: "¿Dónde están las actas de entrega de estas obras? Comenta tu vereda."`
+                },
+                {
+                  id: 'v-dir',
+                  titulo: '🎥 Video: Contratos Directos a Privados',
+                  items: auditResult.alertas.filter(a => a.id.startsWith('direct-')),
+                  guion: (items: typeof auditResult.alertas) =>
+                    `Gancho (0-3s): "¿Por qué en ${territoryLabel} se asignaron ${items.length} contratos de más de 50 millones sin licitación abierta?"\nCuerpo: "${items[0].descripcion}"\nCierre: "La transparencia se exige con datos reales."`
+                },
+                {
+                  id: 'v-over',
+                  titulo: '🎥 Video: Pagos Superiores al Contrato',
+                  items: auditResult.alertas.filter(a => a.id.startsWith('overpay-')),
+                  guion: (items: typeof auditResult.alertas) =>
+                    `Gancho (0-3s): "Alerta en ${territoryLabel}: encontramos ${items.length} contrato(s) donde lo pagado supera el valor inicial."\nCuerpo: "${items[0].descripcion}"\nCierre: "Todo verificable en SECOP II."`
+                }
+              ].filter(v => v.items.length > 0);
+
+              const allVideos = `GUIONES DE VIDEOS VIRALES (${territoryLabel}):\n\n` + videoTemas.map(v => `${v.titulo}\n${v.guion(v.items)}`).join('\n\n');
+
               return (
-                <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-indigo-900">🎬 Guiones Cortos Basados en Cifras Reales</span>
+                <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-black text-indigo-900">🎬 Ideas de Videos por Tema ({videoTemas.length} guiones)</span>
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard.writeText(videosTxt);
+                        navigator.clipboard.writeText(allVideos);
                         setPanelCopied(true);
                         setTimeout(() => setPanelCopied(false), 2000);
                       }}
                       className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold cursor-pointer"
                     >
-                      {panelCopied ? '✓ Copiado' : 'Copiar Guiones'}
+                      {panelCopied ? '✓ Todos Copiados' : '📋 Copiar Todos'}
                     </button>
                   </div>
-                  <pre className="text-xs text-slate-800 whitespace-pre-wrap font-sans leading-relaxed">{videosTxt}</pre>
+                  <div className="space-y-2">
+                    {videoTemas.map(v => {
+                      const g = v.guion(v.items);
+                      return (
+                        <div key={v.id} className="bg-white p-3 rounded-xl border border-indigo-100 text-xs space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-black text-slate-900">{v.titulo}</span>
+                            <button
+                              type="button"
+                              onClick={() => navigator.clipboard.writeText(`${v.titulo}\n${g}`)}
+                              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-[10px] border border-indigo-200 cursor-pointer"
+                            >
+                              Copiar este guión
+                            </button>
+                          </div>
+                          <pre className="text-slate-700 whitespace-pre-wrap font-sans leading-relaxed">{g}</pre>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })()}
