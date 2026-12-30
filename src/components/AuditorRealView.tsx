@@ -39,6 +39,8 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
   const [cruceSearch, setCruceSearch] = useState('');
   const [cruceCopied, setCruceCopied] = useState(false);
   const [actionPanel, setActionPanel] = useState<'none' | 'resumen' | 'videos'>('none');
+  const [selectedContractor, setSelectedContractor] = useState<string | null>(null);
+  const [contractorCopied, setContractorCopied] = useState(false);
   const [verifyCopied, setVerifyCopied] = useState(false);
   const [panelCopied, setPanelCopied] = useState(false);
   const [cruceResult, setCruceResult] = useState<{
@@ -715,7 +717,16 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                 return (
                   <div className="space-y-2.5">
                     {top4.map((tc, i) => (
-                      <div key={i} className="space-y-1 text-xs">
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setSelectedContractor(selectedContractor === tc.nombre ? null : tc.nombre)}
+                        className={`w-full text-left p-2 rounded-xl border transition-all cursor-pointer space-y-1 text-xs ${
+                          selectedContractor === tc.nombre
+                            ? 'bg-emerald-50 border-emerald-400 ring-1 ring-emerald-400'
+                            : 'bg-white border-transparent hover:bg-slate-50'
+                        }`}
+                      >
                         <div className="flex justify-between font-bold text-slate-800 gap-2">
                           <span className="truncate">{i + 1}. {tc.nombre}</span>
                           <span className="font-mono text-emerald-700 shrink-0">{tc.contratos} contr. • {formatCOP(tc.montoTotal)}</span>
@@ -726,7 +737,10 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                             style={{ width: `${Math.max(8, Math.round((tc.montoTotal / maxMonto) * 100))}%` }}
                           />
                         </div>
-                      </div>
+                        <span className="text-[10px] text-emerald-700 font-bold block">
+                          {selectedContractor === tc.nombre ? '▼ Ocultar cuadro comparativo' : '▶ Clic para ver cuadro comparativo de pruebas'}
+                        </span>
+                      </button>
                     ))}
                   </div>
                 );
@@ -770,6 +784,107 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
               </div>
             </div>
           </div>
+
+          {/* CUADRO COMPARATIVO DE PRUEBAS POR CONTRATISTA (SI SE SELECCIONÓ UNO DEL TOP 4) */}
+          {selectedContractor && (() => {
+            const cList = auditResult.contratos.filter(c => c.contratista === selectedContractor);
+            const todayIso = new Date().toISOString().substring(0, 10);
+            const getIrregularidad = (c: typeof cList[0]) => {
+              const flags: string[] = [];
+              if (c.valorPagado !== null && c.valorContrato > 0 && c.valorPagado > c.valorContrato + 10000) flags.push('Sobrepago > $10k');
+              if (c.modalidad.toLowerCase().includes('directa') && c.valorContrato >= 50000000) flags.push('Directa >= $50M');
+              if (c.fechaFin !== 'Sin fecha' && c.fechaFin < todayIso && c.estado.toLowerCase().includes('ejecuci')) flags.push('Vencido sin cerrar');
+              if (c.esAdicionOReajuste) flags.push('Adición/Prórroga');
+              return flags.length > 0 ? flags.join(' • ') : 'Sin alerta automática';
+            };
+            const exportTable = `CUADRO COMPARATIVO DE PRUEBAS - ${selectedContractor} (${territoryLabel})\nTotal contratos: ${cList.length}\n\n` +
+              cList.map((c, idx) => `${idx + 1}. [${c.fechaFirma} -> ${c.fechaFin}] ${formatCOP(c.valorContrato)} (${c.modalidad}) | Estado: ${c.estado} | Alerta: ${getIrregularidad(c)} | Objeto: ${c.objeto} | Link: ${c.urlProceso}`).join('\n');
+
+            return (
+              <div className="bg-white rounded-3xl p-5 border-2 border-emerald-400 shadow-md space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-base font-black text-slate-900">
+                      📋 Cuadro Comparativo de Pruebas: <span className="text-emerald-700">{selectedContractor}</span> ({cList.length} contratos)
+                    </h3>
+                    <p className="text-xs text-slate-500">Detalle completo verificable con fechas, valores, irregularidades y enlace oficial SECOP II.</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(exportTable);
+                        setContractorCopied(true);
+                        setTimeout(() => setContractorCopied(false), 2500);
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
+                    >
+                      {contractorCopied ? '✓ Cuadro Copiado' : '📋 Copiar Cuadro para Denuncia'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedContractor(null)}
+                      className="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      ✕ Cerrar
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px] border-b border-slate-200">
+                      <tr>
+                        <th className="p-2.5">Firma / Fin</th>
+                        <th className="p-2.5">Objeto del Contrato</th>
+                        <th className="p-2.5">Modalidad & Estado</th>
+                        <th className="p-2.5 text-right">Valor</th>
+                        <th className="p-2.5">Irregularidad / Alerta</th>
+                        <th className="p-2.5 text-center">Prueba</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {cList.map((c, idx) => {
+                        const irr = getIrregularidad(c);
+                        return (
+                          <tr key={idx} className="hover:bg-slate-50">
+                            <td className="p-2.5 whitespace-nowrap font-mono text-[11px]">
+                              <div className="font-bold text-slate-900">{c.fechaFirma}</div>
+                              <div className="text-slate-500">Fin: {c.fechaFin}</div>
+                            </td>
+                            <td className="p-2.5 max-w-sm">
+                              <p className="text-slate-800 line-clamp-2">{c.objeto}</p>
+                            </td>
+                            <td className="p-2.5 text-[11px]">
+                              <div className="font-bold text-slate-800">{c.modalidad}</div>
+                              <span className="text-slate-500">{c.estado}</span>
+                            </td>
+                            <td className="p-2.5 text-right font-mono font-black text-slate-900 whitespace-nowrap">
+                              {formatCOP(c.valorContrato)}
+                            </td>
+                            <td className="p-2.5">
+                              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                irr === 'Sin alerta automática'
+                                  ? 'bg-slate-100 text-slate-600'
+                                  : 'bg-red-100 text-red-900'
+                              }`}>
+                                {irr}
+                              </span>
+                            </td>
+                            <td className="p-2.5 text-center">
+                              <a href={c.urlProceso} target="_blank" rel="noreferrer" className="text-emerald-700 font-bold underline text-[11px]">
+                                SECOP
+                              </a>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Qué está raro / embolatado */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
