@@ -38,6 +38,9 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
   const [cruceCierreText, setCruceCierreText] = useState('');
   const [cruceSearch, setCruceSearch] = useState('');
   const [cruceCopied, setCruceCopied] = useState(false);
+  const [actionPanel, setActionPanel] = useState<'none' | 'resumen' | 'videos'>('none');
+  const [verifyCopied, setVerifyCopied] = useState(false);
+  const [panelCopied, setPanelCopied] = useState(false);
   const [cruceResult, setCruceResult] = useState<{
     relleno: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number; url?: string }>;
     traslados: Array<{ nombre: string; valorInicial: number; valorFinal: number; diferencia: number; url?: string }>;
@@ -398,6 +401,101 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
               <div className="text-2xl font-black font-mono">{formatCOP(auditResult.totalDineroEnAlertasCop)}</div>
               <span className="text-[11px] font-bold">{auditResult.contratosConAlerta} alertas detectadas</span>
             </div>
+          </div>
+
+          {/* BARRA DE ACCIONES PRÁCTICAS: VERIFICAR + RESUMEN CONVERSACIONAL + VIDEOS VIRALES */}
+          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black text-slate-800">⚡ Acciones Rápidas con estos Datos Reales:</span>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const topAlerts = auditResult.alertas.slice(0, 8).map((a, i) => `${i + 1}. [${a.titulo}] ${a.descripcion} | Fuente: ${a.urlFuente || 'datos.gov.co'}`).join('\n');
+                    const payload = `VERIFICAR ESTOS DATOS EN ANTIGRAVITY (NO INVENTAR CIFRAS):\nTerritorio: ${territoryLabel}\nFecha consulta: ${auditResult.fechaConsulta}\nFuente: ${auditResult.fuenteOficial}\nTotal Contratos: ${auditResult.totalContratos}\nMonto Contratado: ${formatCOP(auditResult.totalContratadoCop)}\nPagado Reportado: ${auditResult.totalPagadoCop !== null ? formatCOP(auditResult.totalPagadoCop) : 'No reportado'}\nDinero en Alertas: ${formatCOP(auditResult.totalDineroEnAlertasCop)} (${auditResult.contratosConAlerta} alertas)\n\nPrincipales Alertas:\n${topAlerts}`;
+                    navigator.clipboard.writeText(payload);
+                    setVerifyCopied(true);
+                    setTimeout(() => setVerifyCopied(false), 2500);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer"
+                >
+                  {verifyCopied ? '✓ Copiado para Antigravity' : '🔍 Exportar para Verificar'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActionPanel(actionPanel === 'resumen' ? 'none' : 'resumen')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer border ${
+                    actionPanel === 'resumen'
+                      ? 'bg-emerald-600 text-white border-emerald-700'
+                      : 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
+                  }`}
+                >
+                  💬 Redactar Resumen Conversacional
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActionPanel(actionPanel === 'videos' ? 'none' : 'videos')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer border ${
+                    actionPanel === 'videos'
+                      ? 'bg-indigo-600 text-white border-indigo-700'
+                      : 'bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100'
+                  }`}
+                >
+                  🎬 Ideas de Videos Virales
+                </button>
+              </div>
+            </div>
+
+            {actionPanel === 'resumen' && (() => {
+              const topAlert = auditResult.alertas[0];
+              const resumenTxt = `¡Hola! Te cuento de forma clara lo que encontramos revisando las cuentas oficiales de ${territoryLabel} en SECOP II:\n\n1. ¿Qué está pasando?\nEn el periodo actual se han registrado ${auditResult.totalContratos} contratos por ${formatCOP(auditResult.totalContratadoCop)}, de los cuales ${formatCOP(auditResult.totalDineroEnAlertasCop)} están en contratos con alertas (${auditResult.contratosConAlerta} alertas en total).${topAlert ? `\nEl caso más llamativo: ${topAlert.titulo} — ${topAlert.descripcion} (Verificable aquí: ${topAlert.urlFuente})` : ''}\n\n2. ¿Por qué importa?\nCuando hay contratos vencidos sin cerrar o contratación directa a privados de alto monto, se frena la solución real en las veredas y se pierde control sobre el dinero público.\n\n3. La oportunidad y el camino para mejorar:\nCon estos datos reales ya podemos exigir cuentas formales mediante Derecho de Petición (Ley 1712 de 2014) y activar veeduría ciudadana (Ley 850 de 2003) para que la plata se ejecute en lo que la comunidad realmente necesita.`;
+              return (
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-emerald-900">💬 Resumen Conversacional (Listo para WhatsApp)</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(resumenTxt);
+                        setPanelCopied(true);
+                        setTimeout(() => setPanelCopied(false), 2000);
+                      }}
+                      className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      {panelCopied ? '✓ Copiado' : 'Copiar Mensaje'}
+                    </button>
+                  </div>
+                  <pre className="text-xs text-slate-800 whitespace-pre-wrap font-sans leading-relaxed">{resumenTxt}</pre>
+                </div>
+              );
+            })()}
+
+            {actionPanel === 'videos' && (() => {
+              const vencidos = auditResult.alertas.filter(a => a.id.startsWith('venc-') && a.severidad === 'alta');
+              const directos = auditResult.alertas.filter(a => a.id.startsWith('direct-'));
+              const videosTxt = `IDEAS DE VIDEOS CORTOS CON DATOS REALES (${territoryLabel}):\n\n🎥 VIDEO 1 (El dato que nadie te cuenta):\n• Gancho (0-3s): "¿Sabías que en ${territoryLabel} hay ${formatCOP(auditResult.totalDineroEnAlertasCop)} en contratos con alertas oficiales?"\n• Cuerpo (3-25s): "Revisamos SECOP II y encontramos ${auditResult.contratosConAlerta} alertas reales, entre ellas ${vencidos.length} contratos vencidos hace más de 30 días que siguen figurando en ejecución."\n• Cierre: "Los datos son públicos y verificables. ¿Qué obra falta en tu vereda? Escríbela aquí."\n\n🎥 VIDEO 2 (¿A dedo o por concurso?):\n• Gancho (0-3s): "En ${territoryLabel} encontramos ${directos.length} contratos directos a privados de más de 50 millones."\n• Cuerpo (3-25s): ${directos[0] ? `"Por ejemplo: ${directos[0].descripcion}"` : `"Revisando la contratación directa vs. licitaciones abiertas en SECOP II."`}\n• Cierre: "La transparencia empieza cuando la gente pregunta. Comparte este video."`;
+              return (
+                <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-indigo-900">🎬 Guiones Cortos Basados en Cifras Reales</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(videosTxt);
+                        setPanelCopied(true);
+                        setTimeout(() => setPanelCopied(false), 2000);
+                      }}
+                      className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      {panelCopied ? '✓ Copiado' : 'Copiar Guiones'}
+                    </button>
+                  </div>
+                  <pre className="text-xs text-slate-800 whitespace-pre-wrap font-sans leading-relaxed">{videosTxt}</pre>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
