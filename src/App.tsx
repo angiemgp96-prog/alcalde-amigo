@@ -67,8 +67,8 @@ export function App() {
   const [activeTerritory, setActiveTerritory] = useState<TerritorySelection>({
     scope: 'municipio',
     departamento: 'Cundinamarca',
-    municipio: directAccessMuni === 'caparrapi' ? 'Caparrapí' : 'Guaduas',
-    codigoDane: directAccessMuni === 'caparrapi' ? '25148' : '25320'
+    municipio: municipioId === 'caparrapi' ? 'Caparrapí' : 'Guaduas',
+    codigoDane: municipioId === 'caparrapi' ? '25148' : '25320'
   });
   const [cachedAudit, setCachedAudit] = useState<TerritoryAuditResult | null>(null);
 
