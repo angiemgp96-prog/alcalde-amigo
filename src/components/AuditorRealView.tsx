@@ -186,34 +186,8 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             </p>
           </div>
 
-          {/* Accesos rápidos iniciales (ocultos si el link directo bloqueó el municipio) */}
-          {!isTerritoryLocked ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold text-slate-500 mr-1">Inicio rápido:</span>
-              <button
-                type="button"
-                onClick={() => handleQuickSelect('Cundinamarca', 'Guaduas')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                  activeTerritory.scope === 'municipio' && activeTerritory.municipio === 'Guaduas'
-                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
-                }`}
-              >
-                📍 Guaduas
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickSelect('Cundinamarca', 'Caparrapí')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                  activeTerritory.scope === 'municipio' && activeTerritory.municipio === 'Caparrapí'
-                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'
-                }`}
-              >
-                📍 Caparrapí
-              </button>
-            </div>
-          ) : (
+          {/* Indicador si el acceso es fijo por link directo */}
+          {isTerritoryLocked && (
             <span className="px-3 py-1.5 rounded-xl bg-slate-900 text-emerald-300 text-xs font-black border border-slate-700">
               🔒 Acceso Directo Fijo: {activeTerritory.municipio}
             </span>
