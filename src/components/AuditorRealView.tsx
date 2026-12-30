@@ -761,18 +761,66 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
 
           {/* CUADRO COMPARATIVO DE PRUEBAS POR CONTRATISTA (SI SE SELECCIONÓ UNO DEL TOP 4) */}
           {selectedContractor && (() => {
-            const cList = auditResult.contratos.filter(c => c.contratista === selectedContractor);
+            const rawList = auditResult.contratos.filter(c => c.contratista === selectedContractor);
             const todayIso = new Date().toISOString().substring(0, 10);
-            const getIrregularidad = (c: typeof cList[0]) => {
+            const getIrregularidad = (c: typeof rawList[0]) => {
               const flags: string[] = [];
-              if (c.valorPagado !== null && c.valorContrato > 0 && c.valorPagado > c.valorContrato + 10000) flags.push('Sobrepago > $10k');
-              if (c.modalidad.toLowerCase().includes('directa') && c.valorContrato >= 50000000) flags.push('Directa >= $50M');
-              if (c.fechaFin !== 'Sin fecha' && c.fechaFin < todayIso && c.estado.toLowerCase().includes('ejecuci')) flags.push('Vencido sin cerrar');
-              if (c.esAdicionOReajuste) flags.push('Adición/Prórroga');
-              return flags.length > 0 ? flags.join(' • ') : 'Sin alerta automática';
+              let score = 0;
+              if (c.valorPagado !== null && c.valorContrato > 0 && c.valorPagado > c.valorContrato + 10000) {
+                flags.push('Sobrepago > $10k');
+                score += 100;
+              }
+              if (c.modalidad.toLowerCase().includes('directa') && c.valorContrato >= 50000000) {
+                flags.push('Directa >= $50M');
+                score += 90;
+              }
+              if (c.fechaFin !== 'Sin fecha' && c.fechaFin < todayIso && c.estado.toLowerCase().includes('ejecuci')) {
+                flags.push('Vencido sin cerrar');
+                score += 80;
+              }
+              if (c.esAdicionOReajuste) {
+                flags.push('Adición/Prórroga');
+                score += 50;
+              }
+              return { label: flags.length > 0 ? flags.join(' • ') : 'Sin alerta automática', score };
             };
-            const exportTable = `CUADRO COMPARATIVO DE PRUEBAS - ${selectedContractor} (${territoryLabel})\nTotal contratos: ${cList.length}\n\n` +
-              cList.map((c, idx) => `${idx + 1}. [${c.fechaFirma} -> ${c.fechaFin}] ${formatCOP(c.valorContrato)} (${c.modalidad}) | Estado: ${c.estado} | Alerta: ${getIrregularidad(c)} | Objeto: ${c.objeto} | Link: ${c.urlProceso}`).join('\n');
+
+            const cList = [...rawList].sort((a, b) => getIrregularidad(b).score - getIrregularidad(a).score || b.valorContrato - a.valorContrato);
+            const totalMonto = cList.reduce((acc, c) => acc + c.valorContrato, 0);
+            const vencidosList = cList.filter(c => getIrregularidad(c).label.includes('Vencido sin cerrar'));
+            const minimaList = cList.filter(c => c.modalidad.toLowerCase().includes('mínima') || c.modalidad.toLowerCase().includes('minima'));
+
+            const exportTable =
+              `REPORTE DE PRUEBAS PARA DENUNCIA - ${selectedContractor} (${territoryLabel})\n` +
+              `==================================================\n` +
+              `• Total Contratos: ${cList.length} por ${formatCOP(totalMonto)}\n` +
+              `• Contratos de Mínima Cuantía: ${minimaList.length} (revisar posible fraccionamiento)\n` +
+              `• Contratos Vencidos sin Cerrar: ${vencidosList.length} por ${formatCOP(vencidosList.reduce((a, b) => a + b.valorContrato, 0))}\n` +
+              `==================================================\n\n` +
+              cList.map((c, idx) => `${idx + 1}. [${getIrregularidad(c).label}] [${c.fechaFirma} -> ${c.fechaFin}] ${formatCOP(c.valorContrato)} (${c.modalidad}) | Estado: ${c.estado} | Objeto: ${c.objeto} | Link: ${c.urlProceso}`).join('\n');
+
+            const handleDownloadCsv = () => {
+              const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+              const headers = ['Fecha Firma', 'Fecha Fin', 'Valor COP', 'Modalidad', 'Estado', 'Irregularidad / Alerta', 'Objeto', 'Link SECOP'];
+              const rows = cList.map(c => [
+                esc(c.fechaFirma),
+                esc(c.fechaFin),
+                c.valorContrato,
+                esc(c.modalidad),
+                esc(c.estado),
+                esc(getIrregularidad(c).label),
+                esc(c.objeto),
+                esc(c.urlProceso)
+              ].join(';'));
+              const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+              const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `Pruebas_${selectedContractor.replace(/[^a-zA-Z0-9]/g, '_')}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            };
 
             return (
               <div className="bg-white rounded-3xl p-5 border-2 border-emerald-400 shadow-md space-y-4">
@@ -781,9 +829,18 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                     <h3 className="text-base font-black text-slate-900">
                       📋 Cuadro Comparativo de Pruebas: <span className="text-emerald-700">{selectedContractor}</span> ({cList.length} contratos)
                     </h3>
-                    <p className="text-xs text-slate-500">Detalle completo verificable con fechas, valores, irregularidades y enlace oficial SECOP II.</p>
+                    <p className="text-xs text-slate-500">
+                      Ordenado de lo más grave a lo normal • {minimaList.length} de Mínima Cuantía • {vencidosList.length} vencidos sin cerrar.
+                    </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleDownloadCsv}
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer"
+                    >
+                      📥 Descargar Excel (.csv)
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -793,7 +850,7 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                       }}
                       className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
                     >
-                      {contractorCopied ? '✓ Cuadro Copiado' : '📋 Copiar Cuadro para Denuncia'}
+                      {contractorCopied ? '✓ Reporte Copiado' : '📋 Copiar Reporte para Denuncia'}
                     </button>
                     <button
                       type="button"
@@ -819,7 +876,7 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {cList.map((c, idx) => {
-                        const irr = getIrregularidad(c);
+                        const irr = getIrregularidad(c).label;
                         return (
                           <tr key={idx} className="hover:bg-slate-50">
                             <td className="p-2.5 whitespace-nowrap font-mono text-[11px]">
