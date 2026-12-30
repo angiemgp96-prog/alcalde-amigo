@@ -72,8 +72,8 @@ export function App() {
   });
   const [cachedAudit, setCachedAudit] = useState<TerritoryAuditResult | null>(null);
 
-  // MODO SECRETO ADMINISTRADOR ("0777")
-  const [isSecretAdminUnlocked, setIsSecretAdminUnlocked] = useState<boolean>(isDirectLinkLocked);
+  // MODO SECRETO ADMINISTRADOR ("0777") - Nunca se activa por link directo
+  const [isSecretAdminUnlocked, setIsSecretAdminUnlocked] = useState<boolean>(false);
   const [showSecretToast, setShowSecretToast] = useState<boolean>(false);
   const [showAdminModal, setShowAdminModal] = useState<boolean>(false);
 
@@ -211,6 +211,7 @@ export function App() {
             activeTerritory={activeTerritory}
             cachedAudit={cachedAudit}
             isTerritoryLocked={isDirectLinkLocked}
+            canExportReports={isSecretAdminUnlocked}
             onChangeTerritory={(t, audit) => {
               if (!isDirectLinkLocked) {
                 setActiveTerritory(t);

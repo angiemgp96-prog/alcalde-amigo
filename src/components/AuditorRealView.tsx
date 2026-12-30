@@ -25,13 +25,15 @@ interface AuditorRealViewProps {
   onChangeTerritory: (territory: TerritorySelection, auditData: TerritoryAuditResult | null) => void;
   cachedAudit: TerritoryAuditResult | null;
   isTerritoryLocked?: boolean;
+  canExportReports?: boolean;
 }
 
 export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
   activeTerritory,
   onChangeTerritory,
   cachedAudit,
-  isTerritoryLocked = false
+  isTerritoryLocked = false,
+  canExportReports = false
 }) => {
   const [activeSection, setActiveSection] = useState<'contratos' | 'paa' | 'licitaciones' | 'cruce'>('contratos');
   const [cruceEneroText, setCruceEneroText] = useState('');
@@ -421,8 +423,9 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
             </div>
           </div>
 
-          {/* BARRA DE ACCIONES PRÁCTICAS: VERIFICAR + RESUMEN CONVERSACIONAL + VIDEOS VIRALES */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-4">
+          {/* BARRA DE ACCIONES PRÁCTICAS (SOLO CON CLAVE ADMIN 0777) */}
+          {canExportReports && (
+            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-black text-slate-800">⚡ Acciones Rápidas con estos Datos Reales:</span>
               <div className="flex flex-wrap gap-2">
@@ -700,7 +703,8 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                 </div>
               );
             })()}
-          </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
@@ -928,24 +932,28 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleDownloadPdf}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer"
-                    >
-                      📄 Descargar Reporte PDF
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(exportTable);
-                        setContractorCopied(true);
-                        setTimeout(() => setContractorCopied(false), 2500);
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
-                    >
-                      {contractorCopied ? '✓ Reporte Copiado' : '📋 Copiar Reporte para Denuncia'}
-                    </button>
+                    {canExportReports && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleDownloadPdf}
+                          className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer"
+                        >
+                          📄 Descargar Reporte PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(exportTable);
+                            setContractorCopied(true);
+                            setTimeout(() => setContractorCopied(false), 2500);
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
+                        >
+                          {contractorCopied ? '✓ Reporte Copiado' : '📋 Copiar Reporte para Denuncia'}
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => setSelectedContractor(null)}
@@ -1291,27 +1299,29 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const rowsHtml = paaData.resumenPorAnio.map(y =>
-                        `<tr><td><strong>${y.anio}</strong></td><td>${y.cantidad}</td><td style="text-align:right;font-weight:700">${formatCOP(y.totalPlaneadoCop)}</td></tr>`
-                      ).join('');
-                      openPrintablePdf(
-                        `Plan Anual de Adquisiciones (7 Años) - ${territoryLabel}`,
-                        `Fuente oficial: Datos Abiertos Colombia (SECOP II PAA)`,
-                        [
-                          { label: 'Años Registrados', value: String(paaData.resumenPorAnio.length) },
-                          { label: 'Total Planeado 7 Años', value: formatCOP(paaData.resumenPorAnio.reduce((a, y) => a + y.totalPlaneadoCop, 0)) }
-                        ],
-                        ['Año', 'Ítems', 'Total Planeado COP'],
-                        rowsHtml
-                      );
-                    }}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
-                  >
-                    📄 Descargar Reporte PDF
-                  </button>
+                  {canExportReports && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rowsHtml = paaData.resumenPorAnio.map(y =>
+                          `<tr><td><strong>${y.anio}</strong></td><td>${y.cantidad}</td><td style="text-align:right;font-weight:700">${formatCOP(y.totalPlaneadoCop)}</td></tr>`
+                        ).join('');
+                        openPrintablePdf(
+                          `Plan Anual de Adquisiciones (7 Años) - ${territoryLabel}`,
+                          `Fuente oficial: Datos Abiertos Colombia (SECOP II PAA)`,
+                          [
+                            { label: 'Años Registrados', value: String(paaData.resumenPorAnio.length) },
+                            { label: 'Total Planeado 7 Años', value: formatCOP(paaData.resumenPorAnio.reduce((a, y) => a + y.totalPlaneadoCop, 0)) }
+                          ],
+                          ['Año', 'Ítems', 'Total Planeado COP'],
+                          rowsHtml
+                        );
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
+                    >
+                      📄 Descargar Reporte PDF
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1478,7 +1488,7 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {tendersData && tendersData.tenders.length > 0 && (
+              {canExportReports && tendersData && tendersData.tenders.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1815,43 +1825,45 @@ export const AuditorRealView: React.FC<AuditorRealViewProps> = ({
                       <span className="text-base font-black font-mono">{formatCOP(totalIguales)}</span>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const rowsHtml = [
-                          ...cruceResult.relleno.slice(0, 30).map(r => `<tr><td><span class="badge-red">Sin Ejecutar / Relleno</span></td><td>${r.nombre}</td><td style="text-align:right">${formatCOP(r.valorInicial)}</td></tr>`),
-                          ...cruceResult.traslados.slice(0, 30).map(t => `<tr><td><span class="badge-gray">Fuera del PAA / Nuevo</span></td><td>${t.nombre}</td><td style="text-align:right">${formatCOP(t.valorFinal)}</td></tr>`)
-                        ].join('');
-                        openPrintablePdf(
-                          `Cruce PAA (Relleno vs. Traslados) - ${territoryLabel}`,
-                          `Fuente oficial: SECOP II PAA Detalle vs. Contratos`,
-                          [
-                            { label: 'Sin Ejecutar ("Relleno")', value: `${cruceResult.relleno.length} (${formatCOP(totalRelleno)})`, isAlert: true },
-                            { label: 'Fuera del PAA', value: `${cruceResult.traslados.length} (${formatCOP(totalTraslados)})` },
-                            { label: 'Ejecutados Tal Cual', value: `${cruceResult.iguales.length} (${formatCOP(totalIguales)})` }
-                          ],
-                          ['Clasificación', 'Proyecto / Contrato', 'Valor COP'],
-                          rowsHtml
-                        );
-                      }}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black cursor-pointer shrink-0 border border-slate-700"
-                    >
-                      📄 Descargar Reporte PDF
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const summary = `INFORME CRUCE PAA - ${territoryLabel}\n• Sin ejecutar ("Relleno"): ${cruceResult.relleno.length} ítems (${formatCOP(totalRelleno)})\n• Contratados fuera del PAA / Nuevos: ${cruceResult.traslados.length} contratos (${formatCOP(totalTraslados)})\n• Ejecutados tal cual: ${cruceResult.iguales.length} ítems (${formatCOP(totalIguales)})\n\nRedirección por Sector:\n${sectorStats.map(s => `- ${s.sector}: ${formatCOP(s.monto)} (${s.pct}%)`).join('\n')}`;
-                        navigator.clipboard.writeText(summary);
-                        setCruceCopied(true);
-                        setTimeout(() => setCruceCopied(false), 2500);
-                      }}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shrink-0"
-                    >
-                      {cruceCopied ? '✓ Resumen Copiado' : '📋 Copiar Resumen para Veeduría'}
-                    </button>
-                  </div>
+                  {canExportReports && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const rowsHtml = [
+                            ...cruceResult.relleno.slice(0, 30).map(r => `<tr><td><span class="badge-red">Sin Ejecutar / Relleno</span></td><td>${r.nombre}</td><td style="text-align:right">${formatCOP(r.valorInicial)}</td></tr>`),
+                            ...cruceResult.traslados.slice(0, 30).map(t => `<tr><td><span class="badge-gray">Fuera del PAA / Nuevo</span></td><td>${t.nombre}</td><td style="text-align:right">${formatCOP(t.valorFinal)}</td></tr>`)
+                          ].join('');
+                          openPrintablePdf(
+                            `Cruce PAA (Relleno vs. Traslados) - ${territoryLabel}`,
+                            `Fuente oficial: SECOP II PAA Detalle vs. Contratos`,
+                            [
+                              { label: 'Sin Ejecutar ("Relleno")', value: `${cruceResult.relleno.length} (${formatCOP(totalRelleno)})`, isAlert: true },
+                              { label: 'Fuera del PAA', value: `${cruceResult.traslados.length} (${formatCOP(totalTraslados)})` },
+                              { label: 'Ejecutados Tal Cual', value: `${cruceResult.iguales.length} (${formatCOP(totalIguales)})` }
+                            ],
+                            ['Clasificación', 'Proyecto / Contrato', 'Valor COP'],
+                            rowsHtml
+                          );
+                        }}
+                        className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black cursor-pointer shrink-0 border border-slate-700"
+                      >
+                        📄 Descargar Reporte PDF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const summary = `INFORME CRUCE PAA - ${territoryLabel}\n• Sin ejecutar ("Relleno"): ${cruceResult.relleno.length} ítems (${formatCOP(totalRelleno)})\n• Contratados fuera del PAA / Nuevos: ${cruceResult.traslados.length} contratos (${formatCOP(totalTraslados)})\n• Ejecutados tal cual: ${cruceResult.iguales.length} ítems (${formatCOP(totalIguales)})\n\nRedirección por Sector:\n${sectorStats.map(s => `- ${s.sector}: ${formatCOP(s.monto)} (${s.pct}%)`).join('\n')}`;
+                          navigator.clipboard.writeText(summary);
+                          setCruceCopied(true);
+                          setTimeout(() => setCruceCopied(false), 2500);
+                        }}
+                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shrink-0"
+                      >
+                        {cruceCopied ? '✓ Resumen Copiado' : '📋 Copiar Resumen para Veeduría'}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Estadística por sector */}
